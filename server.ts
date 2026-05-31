@@ -839,12 +839,24 @@ app.post("/api/admin/products", verifyAdmin, async (req, res) => {
       return res.status(400).json({ error: "Price must be a positive number." });
     }
 
+    // Capture and automatically upload if imageUrl is base64 encoded data
+    let finalImageUrl = imageUrl;
+    if (imageUrl && (imageUrl.startsWith("data:image/") || imageUrl.startsWith("data:application/octet-stream"))) {
+      try {
+        console.log(`[STORAGE] Auto-uploading base64 image payload for new product: "${title}"...`);
+        finalImageUrl = await processImageUpload(imageUrl, "product");
+      } catch (uploadErr: any) {
+        console.error("Auto-upload product image failed:", uploadErr);
+        return res.status(500).json({ error: "Failed to process and upload product image: " + uploadErr.message });
+      }
+    }
+
     if (mongooseConnected) {
       const newProd = new Product({
         title,
         description,
         price: priceNum,
-        imageUrl,
+        imageUrl: finalImageUrl,
         stock: stockNum,
         category: catStr,
         shippingCost: shippingCostNum
@@ -857,7 +869,7 @@ app.post("/api/admin/products", verifyAdmin, async (req, res) => {
         title,
         description,
         price: priceNum,
-        imageUrl,
+        imageUrl: finalImageUrl,
         stock: stockNum,
         category: catStr,
         shippingCost: shippingCostNum
@@ -889,10 +901,22 @@ app.put("/api/admin/products/:id", verifyAdmin, async (req, res) => {
       return res.status(400).json({ error: "Price must be a positive number." });
     }
 
+    // Capture and automatically upload if imageUrl is base64 encoded data
+    let finalImageUrl = imageUrl;
+    if (imageUrl && (imageUrl.startsWith("data:image/") || imageUrl.startsWith("data:application/octet-stream"))) {
+      try {
+        console.log(`[STORAGE] Auto-uploading base64 image payload during edit of product ID: ${id}...`);
+        finalImageUrl = await processImageUpload(imageUrl, "product");
+      } catch (uploadErr: any) {
+        console.error("Auto-upload product image failed:", uploadErr);
+        return res.status(500).json({ error: "Failed to process and upload product image: " + uploadErr.message });
+      }
+    }
+
     if (mongooseConnected) {
       const updatedProd = await Product.findByIdAndUpdate(
         id,
-        { title, description, price: priceNum, imageUrl, stock: stockNum, category: catStr, shippingCost: shippingCostNum },
+        { title, description, price: priceNum, imageUrl: finalImageUrl, stock: stockNum, category: catStr, shippingCost: shippingCostNum },
         { new: true }
       );
       if (!updatedProd) {
@@ -909,7 +933,7 @@ app.put("/api/admin/products/:id", verifyAdmin, async (req, res) => {
         title,
         description,
         price: priceNum,
-        imageUrl,
+        imageUrl: finalImageUrl,
         stock: stockNum,
         category: catStr,
         shippingCost: shippingCostNum
@@ -1067,6 +1091,75 @@ app.post("/api/admin/delivery-config", verifyAdmin, async (req, res) => {
 });
 
 // 9ab. Admin File Upload and Deletion Endpoints (Local disk storage)
+// 9aa. Helper and Unified Pipeline for Asset Storage & Base64 Cloud Uploads
+async function processImageUpload(base64Data: string, prefix: string): Promise<string> {
+  const imagekitPrivateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+
+  if (imagekitPrivateKey) {
+    console.log(`[IMAGEKIT] Uploading asset via Cloud API to ImageKit.io for prefix: "${prefix}"...`);
+    try {
+      const filename = `${prefix || "img"}_${Date.now()}.png`;
+      const formData = new FormData();
+      formData.append("file", base64Data);
+      formData.append("fileName", filename);
+      formData.append("useUniqueFileName", "true");
+
+      const authHeader = `Basic ${Buffer.from(`${imagekitPrivateKey}:`).toString("base64")}`;
+      const imagekitResponse = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+        method: "POST",
+        headers: {
+          Authorization: authHeader
+        },
+        body: formData
+      });
+
+      if (!imagekitResponse.ok) {
+        const errMsg = await imagekitResponse.text();
+        throw new Error(`ImageKit.io API error code ${imagekitResponse.status}: ${errMsg}`);
+      }
+
+      const responseData = await imagekitResponse.json() as { url: string };
+      console.log(`[IMAGEKIT] Cloud upload verified. Url = ${responseData.url}`);
+      return responseData.url;
+    } catch (err: any) {
+      console.error("[IMAGEKIT] Cloud upload failed, using fallback:", err.message);
+      throw new Error("ImageKit upload error: " + err.message);
+    }
+  }
+
+  // Local Disk Fallback
+  console.log(`[STORAGE] ImageKit keys not specified. Initializing local disk buffer output for prefix: "${prefix}"...`);
+  const matches = base64Data.match(/^data:image\/([A-Za-z-+]+);base64,(.+)$/) 
+               || base64Data.match(/^data:application\/octet-stream;base64,(.+)$/);
+  
+  let ext = "png";
+  let base64String = "";
+  if (matches) {
+    if (matches.length === 3) {
+      ext = matches[1];
+      base64String = matches[2];
+    } else {
+      base64String = matches[1];
+    }
+  } else {
+    // Treat as direct raw base64 string
+    base64String = base64Data;
+  }
+
+  // Sanitize extensions
+  if (!["png", "jpg", "jpeg", "gif", "webp"].includes(ext.toLowerCase())) {
+    ext = "png";
+  }
+
+  const buffer = Buffer.from(base64String, "base64");
+  const filename = `${prefix || "img"}_${Date.now()}.${ext}`;
+  const filepath = path.join(uploadsDir, filename);
+
+  fs.writeFileSync(filepath, buffer);
+  return `/uploads/${filename}`;
+}
+
+// 9ab. Admin File Upload and Deletion Endpoints (Unified Pipeline)
 app.post("/api/admin/upload-file", verifyAdmin, async (req, res) => {
   try {
     const { base64Data, prefix } = req.body;
@@ -1074,39 +1167,10 @@ app.post("/api/admin/upload-file", verifyAdmin, async (req, res) => {
       return res.status(400).json({ error: "Missing uploaded image content payload." });
     }
 
-    const matches = base64Data.match(/^data:image\/([A-Za-z-+]+);base64,(.+)$/) 
-                 || base64Data.match(/^data:application\/octet-stream;base64,(.+)$/);
-    
-    let ext = "png";
-    let base64String = "";
-    if (matches) {
-      if (matches.length === 3) {
-        ext = matches[1];
-        base64String = matches[2];
-      } else {
-        base64String = matches[1];
-      }
-    } else {
-      // Direct raw base64 string
-      base64String = base64Data;
-    }
-
-    // Sanitize extension to common and safe image forms
-    if (!["png", "jpg", "jpeg", "gif", "webp"].includes(ext.toLowerCase())) {
-      ext = "png";
-    }
-
-    const buffer = Buffer.from(base64String, "base64");
-    const filename = `${prefix || "img"}_${Date.now()}.${ext}`;
-    const filepath = path.join(uploadsDir, filename);
-
-    fs.writeFileSync(filepath, buffer);
-    const url = `/uploads/${filename}`;
-
-    return res.json({ success: true, url });
+    const uploadedUrl = await processImageUpload(base64Data, prefix || "asset");
+    return res.json({ success: true, url: uploadedUrl });
   } catch (err: any) {
-    console.error("Failed to write dynamic storefront media buffer:", err);
-    return res.status(500).json({ error: "Disk storage failure during transaction: " + err.message });
+    return res.status(500).json({ error: "File upload failed: " + err.message });
   }
 });
 
@@ -1120,6 +1184,9 @@ app.post("/api/admin/delete-file", verifyAdmin, async (req, res) => {
         fs.unlinkSync(safePath);
         return res.json({ success: true, message: "File deleted successfully from disk." });
       }
+    } else if (url && url.includes("imagekit.io")) {
+      console.log(`[IMAGEKIT] Image deletion requested for cloud asset: ${url}. (Skipping disk unlink)`);
+      return res.json({ success: true, message: "Cloud image reference disassociated." });
     }
     return res.json({ success: true, message: "No local file needed deletion from disk storage." });
   } catch (err: any) {
@@ -1168,18 +1235,30 @@ app.post("/api/admin/store-config", verifyAdmin, async (req, res) => {
     const cleanBanners = Array.isArray(banners) ? banners.map((b: string) => b.trim()).filter((b: string) => !!b) : [];
     const cleanSupportPhone = (supportPhone || "+91 98765 43210").trim();
 
+    // Auto-upload store logo if provided as a base64 string
+    let finalLogoUrl = logoUrl;
+    if (logoUrl && (logoUrl.startsWith("data:image/") || logoUrl.startsWith("data:application/octet-stream"))) {
+      try {
+        console.log("[STORAGE] Auto-uploading base64 brand logo image on config action...");
+        finalLogoUrl = await processImageUpload(logoUrl, "logo");
+      } catch (uploadErr: any) {
+        console.error("Auto-upload store logo failed:", uploadErr);
+        return res.status(500).json({ error: "Failed to process and upload store logo image: " + uploadErr.message });
+      }
+    }
+
     if (mongooseConnected) {
       let conf = await StoreConfig.findOne({});
       if (!conf) {
         conf = new StoreConfig({
           siteName: siteName.trim(),
-          logoUrl: (logoUrl || "").trim(),
+          logoUrl: (finalLogoUrl || "").trim(),
           banners: cleanBanners,
           supportPhone: cleanSupportPhone
         });
       } else {
         conf.siteName = siteName.trim();
-        conf.logoUrl = (logoUrl || "").trim();
+        conf.logoUrl = (finalLogoUrl || "").trim();
         conf.banners = cleanBanners;
         conf.supportPhone = cleanSupportPhone;
       }
@@ -1201,7 +1280,7 @@ app.post("/api/admin/store-config", verifyAdmin, async (req, res) => {
     } else {
       memoryStoreConfig = {
         siteName: siteName.trim(),
-        logoUrl: (logoUrl || "").trim(),
+        logoUrl: (finalLogoUrl || "").trim(),
         banners: cleanBanners,
         supportPhone: cleanSupportPhone
       };
@@ -1754,7 +1833,7 @@ app.use((req, res, next) => {
 });
 
 // Serve frontend application static site compiled files
-async function startServer() {
+export async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     // Inject Vite development hot server compilation middleware
     const vite = await createViteServer({
@@ -1771,15 +1850,23 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`[SYSTEM RUNTIME] Aura Candle Express server fully energized on http://localhost:${PORT}`);
+  // Only bind port if not running in serverless ambient like Vercel
+  if (!process.env.VERCEL) {
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`[SYSTEM RUNTIME] Aura Candle Express server fully energized on http://localhost:${PORT}`);
 
-    // If Render automatically exposes the external URL as an environment variable, use it right away!
-    if (process.env.RENDER_EXTERNAL_URL) {
-      capturedPublicUrl = process.env.RENDER_EXTERNAL_URL;
-      startSelfPingDaemon(capturedPublicUrl);
-    }
-  });
+      // If Render automatically exposes the external URL as an environment variable, use it right away!
+      if (process.env.RENDER_EXTERNAL_URL) {
+        capturedPublicUrl = process.env.RENDER_EXTERNAL_URL;
+        startSelfPingDaemon(capturedPublicUrl);
+      }
+    });
+  }
 }
 
-startServer();
+// In local mode or other non-Vercel systems, auto initialize
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

@@ -243,6 +243,60 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
         </div>
       </section>
 
+      {/* Search Bar & Category filter tab selection bar shifted up for immediate accessibility */}
+      <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-stone-100/50 p-4 rounded-2xl border border-stone-200/40 mb-12 shadow-xs" id="search-category-controls">
+        {/* Elegant Search Input */}
+        <div className="relative w-full md:w-80">
+          <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </span>
+          <input
+            type="text"
+            placeholder="Search candle by title, detail or category..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 bg-white border border-stone-200 rounded-xl text-stone-800 placeholder-stone-400 text-xs focus:ring-1 focus:ring-stone-500 focus:border-stone-500 focus:outline-none transition-all shadow-xs"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 text-xs cursor-pointer"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {/* Category tabs */}
+        <div className="flex items-center space-x-1.5 overflow-x-auto w-full md:w-auto pb-1.5 md:pb-0 scrollbar-none" id="category-scroller">
+          <button
+            onClick={() => setSelectedCategory("All")}
+            className={`px-3 py-1.5 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
+              selectedCategory === "All"
+                ? "bg-stone-900 text-white shadow-xs"
+                : "bg-white border border-stone-200 text-stone-600 hover:bg-stone-50"
+            }`}
+          >
+            All Scents
+          </button>
+          {(categories.length > 0 ? categories : ["Classic", "Warm", "Floral", "Woody"]).map(cat => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer whitespace-nowrap ${
+                selectedCategory === cat
+                  ? "bg-stone-900 text-white shadow-xs"
+                  : "bg-white border border-stone-200 text-stone-600 hover:bg-stone-50"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Best Sellers Section - Clean 4-column smaller grids just like the photo */}
       <section className="mb-16" id="homepage-best-sellers">
         <div className="text-center mb-10">
@@ -324,60 +378,6 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
               <span>{errorMsg}</span>
             </div>
           )}
-
-          {/* Search Bar & Category filter tab selection bar */}
-          <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-stone-100/50 p-4 rounded-2xl border border-stone-200/40" id="search-category-controls">
-            {/* Elegant Search Input */}
-            <div className="relative w-full md:w-80">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </span>
-              <input
-                type="text"
-                placeholder="Search candle by title, detail or category..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-white border border-stone-200 rounded-xl text-stone-800 placeholder-stone-400 text-xs focus:ring-1 focus:ring-stone-500 focus:border-stone-500 focus:outline-none transition-all shadow-xs"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 text-xs cursor-pointer"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {/* Category tabs */}
-            <div className="flex items-center space-x-1.5 overflow-x-auto w-full md:w-auto pb-1.5 md:pb-0 scrollbar-none" id="category-scroller">
-              <button
-                onClick={() => setSelectedCategory("All")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer ${
-                  selectedCategory === "All"
-                    ? "bg-stone-900 text-white shadow-xs"
-                    : "bg-white border border-stone-200 text-stone-600 hover:bg-stone-50"
-                }`}
-              >
-                All Scents
-              </button>
-              {(categories.length > 0 ? categories : ["Classic", "Warm", "Floral", "Woody"]).map(cat => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-serif font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    selectedCategory === cat
-                      ? "bg-stone-900 text-white shadow-xs"
-                      : "bg-white border border-stone-200 text-stone-600 hover:bg-stone-50"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Catalog items load states check */}
           {loading ? (
