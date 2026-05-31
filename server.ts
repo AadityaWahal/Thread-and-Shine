@@ -1,7 +1,6 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
-import { createServer as createViteServer } from "vite";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1835,7 +1834,8 @@ app.use((req, res, next) => {
 // Serve frontend application static site compiled files
 export async function startServer() {
   if (process.env.NODE_ENV !== "production") {
-    // Inject Vite development hot server compilation middleware
+    // Inject Vite development hot server compilation middleware dynamically
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa"
