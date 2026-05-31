@@ -15,8 +15,12 @@ const PORT = 3000;
 
 // Ensure uploads folder exists in workspace
 const uploadsDir = path.join(process.cwd(), "uploads");
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+try {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+} catch (err) {
+  console.warn("[WARNING] Could not create local uploads folder (read-only environment):", err);
 }
 
 // Serve uploaded images statically
@@ -1154,8 +1158,13 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
   const filename = `${prefix || "img"}_${Date.now()}.${ext}`;
   const filepath = path.join(uploadsDir, filename);
 
-  fs.writeFileSync(filepath, buffer);
-  return `/uploads/${filename}`;
+  try {
+    fs.writeFileSync(filepath, buffer);
+    return `/uploads/${filename}`;
+  } catch (err: any) {
+    console.warn("[STORAGE] Local disk write failed (read-only environment). Returning base64 string directly:", err.message);
+    return base64Data;
+  }
 }
 
 // 9ab. Admin File Upload and Deletion Endpoints (Unified Pipeline)
