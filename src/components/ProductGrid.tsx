@@ -122,15 +122,16 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
     return matchesCategory && matchesSearch;
   });
 
-  const renderProductCard = (product: Product) => {
+  const renderProductCard = (product: Product, index: number = 0) => {
     const isLiked = favorites.includes(product._id);
     return (
       <motion.article 
         key={product._id}
         className="glass-card rounded-2xl p-3 flex flex-col justify-between h-full group bg-white/40 border border-white/50 shadow-xs hover:bg-white/60 transition-all duration-350"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-40px" }}
+        transition={{ duration: 0.5, delay: (index % 4) * 0.08, ease: "easeOut" }}
         id={`candle-card-${product._id}`}
       >
         {/* Media Container */}
@@ -218,7 +219,14 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
       </div>
 
       {/* Editorial Luxury Hero Banner styled off the photo's warm-cream/brown aesthetic */}
-      <section className="w-full rounded-2xl overflow-hidden border border-[#E9DFD3] bg-[#FAF5EE] shadow-[0_4px_24px_rgba(130,110,95,0.03)] mb-12 grid grid-cols-1 md:grid-cols-12 items-center" id="homepage-luxury-banner">
+      <motion.section 
+        initial={{ opacity: 0, y: 30 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-100px" }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+        className="w-full rounded-2xl overflow-hidden border border-[#E9DFD3] bg-[#FAF5EE] shadow-[0_4px_24px_rgba(130,110,95,0.03)] mb-12 grid grid-cols-1 md:grid-cols-12 items-center" 
+        id="homepage-luxury-banner"
+      >
         {/* Left Editorial Column with Handcrafted Premium text */}
         <div className="col-span-12 md:col-span-5 p-8 sm:p-12 md:p-16 flex flex-col justify-center text-left space-y-6">
           <span className="font-sans text-[10px] sm:text-xs uppercase tracking-[0.25em] text-[#8C6D58] font-bold">
@@ -315,10 +323,17 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
           {/* Subtle light overlay to match aesthetic */}
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#FAF5EE]/30 via-transparent to-transparent h-1/4 pointer-events-none" />
         </div>
-      </section>
+      </motion.section>
 
       {/* Search Bar & Category filter tab selection bar shifted up for immediate accessibility */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-stone-100/50 p-4 rounded-2xl border border-stone-200/40 mb-12 shadow-xs" id="search-category-controls">
+      <motion.div 
+        initial={{ opacity: 0, y: 15 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-100px" }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="flex flex-col md:flex-row gap-4 justify-between items-center bg-stone-100/50 p-4 rounded-2xl border border-stone-200/40 mb-12 shadow-xs" 
+        id="search-category-controls"
+      >
         {/* Elegant Search Input */}
         <div className="relative w-full md:w-80">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
@@ -369,11 +384,17 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
             </button>
           ))}
         </div>
-      </div>
+      </motion.div>
 
       {/* Best Sellers Section - Clean 4-column smaller grids just like the photo */}
       <section className="mb-16" id="homepage-best-sellers">
-        <div className="text-center mb-10">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="text-center mb-10"
+        >
           <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-[#8C6D58] font-bold block mb-1">
             Highly Requested Formulations
           </span>
@@ -381,7 +402,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
             Best Sellers
           </h2>
           <div className="w-10 h-[1.5px] bg-[#B19379]/45 mx-auto mt-2"></div>
-        </div>
+        </motion.div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-12 bg-white/20 rounded-2xl border border-white/30" id="best-sellers-loading">
@@ -391,7 +412,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
           <p className="text-xs text-center text-[#615143] italic font-serif">Our candle artisans are compiling active inventory formulation databases.</p>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6" id="best-sellers-grid">
-            {products.slice(0, 4).map(product => renderProductCard(product))}
+            {products.slice(0, 4).map((product, idx) => renderProductCard(product, idx))}
           </div>
         )}
       </section>
@@ -399,7 +420,13 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
       {/* Scents Inspired by Nature dual columns split panel - Perfectly captures the middle banner in the photo */}
       <section className="w-full rounded-2xl overflow-hidden bg-white border border-[#E9DFD3] grid grid-cols-1 md:grid-cols-2 items-center mb-16 shadow-[0_4px_24px_rgba(130,110,95,0.02)]" id="scents-inspired-by-nature-split">
         {/* Left Column: Cozy elegant image with orange citrus slices and candle */}
-        <div className="h-[250px] sm:h-[350px] relative">
+        <motion.div 
+          initial={{ opacity: 0, x: -40 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className="h-[250px] sm:h-[350px] relative"
+        >
           <img 
             src="https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&q=80&w=800" 
             alt="Scents inspired by nature"
@@ -409,10 +436,16 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
               (e.target as any).src = "https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&q=80&w=800";
             }}
           />
-        </div>
+        </motion.div>
         
         {/* Right Column: Narrative content */}
-        <div className="p-8 sm:p-12 md:p-16 space-y-4 text-left">
+        <motion.div 
+          initial={{ opacity: 0, x: 40 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, ease: "easeOut", delay: 0.15 }}
+          className="p-8 sm:p-12 md:p-16 space-y-4 text-left"
+        >
           <h3 className="font-serif text-2xl sm:text-3xl text-[#3A2B20] font-medium leading-tight">
             Scents Inspired by <span className="italic">Nature</span>
           </h3>
@@ -430,12 +463,18 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
               Explore Collection
             </button>
           </div>
-        </div>
+        </motion.div>
       </section>
 
       {/* Catalog items search tools, categories & general inventory grid */}
       <section className="mb-16" id="all-collections-section">
-        <div className="text-center mb-8">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="text-center mb-8"
+        >
           <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-[#8C6D58] font-bold block mb-1">
             Complete Scent Library
           </span>
@@ -443,7 +482,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
             Our Collection
           </h2>
           <div className="w-10 h-[1.5px] bg-[#B19379]/45 mx-auto mt-2"></div>
-        </div>
+        </motion.div>
 
         <div className="flex flex-col gap-6" id="all-collections-library-viewport">
           {errorMsg && (
@@ -492,7 +531,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 animate-[fade-in_0.4s_ease-out]" id="candley-items-grid">
-              {filteredProducts.map(product => renderProductCard(product))}
+              {filteredProducts.map((product, idx) => renderProductCard(product, idx))}
             </div>
           )}
         </div>
@@ -500,7 +539,13 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
 
       {/* Custom Comments Section - High contrast critiques grid exactly matching the "Custom" section in the photo */}
       <section className="mt-16 mb-8 border-t border-[#E9DFD3]/65 pt-16" id="customer-opinions-block">
-        <div className="text-center mb-12">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="text-center mb-12"
+        >
           <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-[#8C6D58] font-bold block mb-1 animate-pulse">
             Atelier Critiques
           </span>
@@ -508,11 +553,19 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
             Custom
           </h2>
           <div className="w-10 h-[1.5px] bg-[#B19379]/45 mx-auto mt-2"></div>
-        </div>
+        </motion.div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map(item => (
-            <div key={item.id} className="bg-white/40 backdrop-blur-md p-6 rounded-2xl border border-white/50 shadow-xs flex flex-col justify-between" id={`review-card-${item.id}`}>
+          {testimonials.map((item, idx) => (
+            <motion.div 
+              key={item.id} 
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ duration: 0.6, delay: idx * 0.1, ease: "easeOut" }}
+              className="bg-white/40 backdrop-blur-md p-6 rounded-2xl border border-white/50 shadow-xs flex flex-col justify-between" 
+              id={`review-card-${item.id}`}
+            >
               <div>
                 {/* Stars rating */}
                 <div className="flex space-x-0.5 text-amber-600 mb-3.5 justify-start">
@@ -546,7 +599,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
                   </p>
                 </div>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </section>
