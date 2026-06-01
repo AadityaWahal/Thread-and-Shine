@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Product, User } from "../types";
-import { ShoppingBag, Flame, Sparkles, Check, AlertCircle, ShieldAlert, Heart } from "lucide-react";
+import { ShoppingBag, Flame, Sparkles, Check, AlertCircle, ShieldAlert, Heart, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import EnlightLogo from "./EnlightLogo";
 
@@ -52,6 +52,23 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
 
   const banners = storeConfig?.banners || [];
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Manage automatic banner slider rotation
+  useEffect(() => {
+    if (banners.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % banners.length);
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [banners.length]);
+
+  // Adjust active slide if banners items are deleted
+  useEffect(() => {
+    if (currentSlide >= banners.length && banners.length > 0) {
+      setCurrentSlide(0);
+    }
+  }, [banners, currentSlide]);
 
   // Load candle list and categories on mount
   useEffect(() => {
@@ -227,19 +244,76 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
           </div>
         </div>
         
-        {/* Right Product Collage Column: Warm amber jars next to flowers */}
-        <div className="col-span-12 md:col-span-7 h-[250px] sm:h-[400px] md:h-[450px] relative overflow-hidden">
-          <img 
-            src="https://images.unsplash.com/photo-1596435764253-6535f2d74bb3?auto=format&fit=crop&q=80&w=1200"
-            alt="Handcrafted luxury amber candles"
-            className="w-full h-full object-cover transition-transform duration-[6000ms] ease-out hover:scale-[1.04]"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              (e.target as any).src = "https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&q=80&w=1200";
-            }}
-          />
+        {/* Right Product Collage Column: Interactive rotating banner slider */}
+        <div className="col-span-12 md:col-span-7 h-[250px] sm:h-[400px] md:h-[450px] relative overflow-hidden group/slider">
+          {banners.length === 0 ? (
+            <img 
+              src="https://images.unsplash.com/photo-1596435764253-6535f2d74bb3?auto=format&fit=crop&q=80&w=1200"
+              alt="Handcrafted luxury amber candles"
+              className="w-full h-full object-cover transition-transform duration-[6000ms] ease-out hover:scale-[1.04]"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                (e.target as any).src = "https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&q=80&w=1200";
+              }}
+            />
+          ) : (
+            <div className="w-full h-full relative">
+              <AnimatePresence mode="popLayout">
+                <motion.img 
+                  key={currentSlide}
+                  src={banners[currentSlide]}
+                  alt={`Promotional Slide ${currentSlide + 1}`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.5 }}
+                  className="w-full h-full object-cover absolute inset-0"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    (e.target as any).src = "https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&q=80&w=1200";
+                  }}
+                />
+              </AnimatePresence>
+
+              {banners.length > 1 && (
+                <>
+                  {/* Chevron Navigation Controls */}
+                  <button
+                    onClick={() => setCurrentSlide((prev) => (prev - 1 + banners.length) % banners.length)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2 bg-white/60 hover:bg-white text-stone-850 rounded-full shadow-md backdrop-blur-md opacity-0 group-hover/slider:opacity-100 transition-opacity duration-300 z-10 cursor-pointer"
+                    title="Previous Slide"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setCurrentSlide((prev) => (prev + 1) % banners.length)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-white/60 hover:bg-white text-stone-850 rounded-full shadow-md backdrop-blur-md opacity-0 group-hover/slider:opacity-100 transition-opacity duration-300 z-10 cursor-pointer"
+                    title="Next Slide"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  {/* Slider Indicators/Dots */}
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center space-x-1.5 z-10 bg-black/15 px-2.5 py-1.5 rounded-full backdrop-blur-xs">
+                    {banners.map((_, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setCurrentSlide(idx)}
+                        className={`transition-all duration-350 cursor-pointer rounded-full ${
+                          idx === currentSlide 
+                            ? "w-4 h-1.5 bg-white" 
+                            : "w-1.5 h-1.5 bg-white/50 hover:bg-white"
+                        }`}
+                        title={`Go to slide ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {/* Subtle light overlay to match aesthetic */}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#FAF5EE]/30 via-transparent to-transparent h-1/4" />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#FAF5EE]/30 via-transparent to-transparent h-1/4 pointer-events-none" />
         </div>
       </section>
 

@@ -3,6 +3,45 @@ import { Product, User } from "../types";
 import { PlusCircle, Sliders, LogIn, Key, Sparkles, Image, ShieldAlert, Package, Check, Trash2, Edit3, Upload, X, RefreshCw, Settings } from "lucide-react";
 import { motion } from "motion/react";
 
+// Helper utility to safely scale down & compress high-resolution admin designs on the client before transmitting
+const compressImage = (base64Str: string, maxWidth: number, maxHeight: number, quality = 0.85): Promise<string> => {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.src = base64Str;
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      let width = img.width;
+      let height = img.height;
+
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+      if (height > maxHeight) {
+        width = Math.round((width * maxHeight) / height);
+        height = maxHeight;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(base64Str);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      // Change to image/jpeg for powerful compression
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
+      resolve(compressedDataUrl);
+    };
+    img.onerror = () => {
+      resolve(base64Str);
+    };
+  });
+};
+
 interface AdminFormProps {
   user: User | null;
   onNavigate: (path: string) => void;
@@ -128,7 +167,9 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
     const reader = new FileReader();
     reader.onloadend = async () => {
       try {
-        const base64Data = reader.result as string;
+        const rawBase64 = reader.result as string;
+        // Scale logo down to max 320x320px for high performance rendering
+        const base64Data = await compressImage(rawBase64, 320, 320, 0.85);
 
         setLogoUrlInput(base64Data);
         localStorage.setItem("aura_logo_storage", base64Data);
@@ -184,7 +225,9 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
     const reader = new FileReader();
     reader.onloadend = async () => {
       try {
-        const base64Data = reader.result as string;
+        const rawBase64 = reader.result as string;
+        // Scale and compress banner to max 1200x500px for high performance rendering
+        const base64Data = await compressImage(rawBase64, 1200, 500, 0.85);
         const res = await fetch("/api/admin/upload-file", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

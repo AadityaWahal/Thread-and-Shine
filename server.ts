@@ -1097,8 +1097,9 @@ app.post("/api/admin/delivery-config", verifyAdmin, async (req, res) => {
 // 9aa. Helper and Unified Pipeline for Asset Storage & Base64 Cloud Uploads
 async function processImageUpload(base64Data: string, prefix: string): Promise<string> {
   const imagekitPrivateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+  const isStoreAdminAsset = prefix === "logo" || prefix === "banner" || prefix === "brand" || prefix === "asset";
 
-  if (imagekitPrivateKey) {
+  if (imagekitPrivateKey && !isStoreAdminAsset) {
     console.log(`[IMAGEKIT] Uploading asset via Cloud API to ImageKit.io for prefix: "${prefix}"...`);
     try {
       const filename = `${prefix || "img"}_${Date.now()}.png`;
@@ -1126,12 +1127,12 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
       return responseData.url;
     } catch (err: any) {
       console.error("[IMAGEKIT] Cloud upload failed, using fallback:", err.message);
-      throw new Error("ImageKit upload error: " + err.message);
+      // Fallback to local pipeline on ImageKit failure
     }
   }
 
-  // Local Disk Fallback
-  console.log(`[STORAGE] ImageKit keys not specified. Initializing local disk buffer output for prefix: "${prefix}"...`);
+  // Local/Base64 Direct pipeline to completely bypass external image hosting APIs for logos and banners
+  console.log(`[STORAGE] Processing image file directly via local/base64 storage pipeline for prefix: "${prefix}"...`);
   const matches = base64Data.match(/^data:image\/([A-Za-z-+]+);base64,(.+)$/) 
                || base64Data.match(/^data:application\/octet-stream;base64,(.+)$/);
   
@@ -1270,6 +1271,10 @@ app.post("/api/admin/store-config", verifyAdmin, async (req, res) => {
         conf.banners = cleanBanners;
         conf.supportPhone = cleanSupportPhone;
       }
+      conf.markModified("siteName");
+      conf.markModified("logoUrl");
+      conf.markModified("banners");
+      conf.markModified("supportPhone");
       await conf.save();
       // Also sync back to memoryStoreConfig
       memoryStoreConfig = {
