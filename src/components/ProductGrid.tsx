@@ -113,7 +113,16 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
   };
 
   const filteredProducts = products.filter(product => {
-    const matchesCategory = selectedCategory === "All" || product.category === selectedCategory;
+    let matchesCategory = false;
+    const selCatLower = selectedCategory.toLowerCase().trim();
+    if (selectedCategory === "All") {
+      matchesCategory = true;
+    } else if (selCatLower === "bestseller" || selCatLower === "best seller" || selCatLower === "best sellers" || selCatLower === "bestsellers") {
+      const prodCatLower = (product.category || "").toLowerCase().trim();
+      matchesCategory = prodCatLower === "bestseller" || prodCatLower === "best seller" || prodCatLower === "best sellers" || prodCatLower === "bestsellers";
+    } else {
+      matchesCategory = (product.category || "").toLowerCase().trim() === selCatLower;
+    }
     const cleanQuery = searchQuery.toLowerCase().trim();
     const matchesSearch = !cleanQuery || 
       product.title.toLowerCase().includes(cleanQuery) || 
@@ -370,7 +379,15 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
           >
             All Scents
           </button>
-          {(categories.length > 0 ? categories : ["Classic", "Warm", "Floral", "Woody"]).map(cat => (
+          {(() => {
+            const list = categories.length > 0 ? [...categories] : ["Classic", "Warm", "Floral", "Woody"];
+            // Ensure "Bestseller" is available as an option
+            const hasBestseller = list.some(c => c.toLowerCase() === "bestseller" || c.toLowerCase() === "best seller" || c.toLowerCase() === "best sellers" || c.toLowerCase() === "bestsellers");
+            if (!hasBestseller) {
+              list.push("Bestseller");
+            }
+            return list;
+          })().map(cat => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
@@ -386,8 +403,8 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
         </div>
       </motion.div>
 
-      {/* Best Sellers Section - Clean 4-column smaller grids just like the photo */}
-      <section className="mb-16" id="homepage-best-sellers">
+      {/* Dynamic Collection Section placed directly at the top in the Bestseller area */}
+      <section className="mb-16 pt-4" id="all-collections-section">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -396,25 +413,73 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
           className="text-center mb-10"
         >
           <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-[#8C6D58] font-bold block mb-1">
-            Highly Requested Formulations
+            {selectedCategory === "All" 
+              ? "Complete Scent Library" 
+              : selectedCategory.toLowerCase() === "bestseller" || selectedCategory.toLowerCase() === "best seller" || selectedCategory.toLowerCase() === "best sellers" || selectedCategory.toLowerCase() === "bestsellers"
+              ? "Atelier Bestseller Library"
+              : `${selectedCategory} Scent Library`}
           </span>
           <h2 className="font-serif text-2xl sm:text-3xl text-[#3A2B20] font-bold tracking-widest uppercase">
-            Best Sellers
+            {selectedCategory === "All" 
+              ? "Our Collection" 
+              : `${selectedCategory} Collection`}
           </h2>
           <div className="w-10 h-[1.5px] bg-[#B19379]/45 mx-auto mt-2"></div>
         </motion.div>
 
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-12 bg-white/20 rounded-2xl border border-white/30" id="best-sellers-loading">
-            <div className="w-8 h-8 border-2 border-stone-300 border-t-amber-800 rounded-full animate-spin"></div>
-          </div>
-        ) : products.length === 0 ? (
-          <p className="text-xs text-center text-[#615143] italic font-serif">Our candle artisans are compiling active inventory formulation databases.</p>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6" id="best-sellers-grid">
-            {products.slice(0, 4).map((product, idx) => renderProductCard(product, idx))}
-          </div>
-        )}
+        <div className="flex flex-col gap-6" id="all-collections-library-viewport">
+          {errorMsg && (
+            <div className="bg-red-50/70 backdrop-blur-md border border-red-200 text-red-900 p-4 rounded-2xl flex items-center text-sm" id="shop-error-alert">
+              <svg className="w-5 h-5 shrink-0 mr-2.5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Catalog items load states check */}
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-24 bg-white/20 border border-white/30 rounded-2xl animate-pulse" id="shop-loading-spinner">
+              <div className="w-12 h-12 border-2 border-stone-300 border-t-amber-800 rounded-full animate-spin"></div>
+              <p className="text-xs text-stone-600 font-mono mt-4">Formating premium soy formulations...</p>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-20 px-6 bg-white/20 border border-stone-100 rounded-2xl" id="shop-empty-alert">
+              <Flame className="w-12 h-12 mx-auto text-amber-700/80 mb-4 animate-pulse" />
+              <h3 className="font-serif text-2xl font-semibold text-stone-800">No Active Burners</h3>
+              <p className="text-xs text-stone-500 mt-2 max-w-sm mx-auto leading-relaxed">
+                Our candle laboratory is currently formulating. Register or sign in with an Admin account credentials to instantly publish new aromatic products.
+              </p>
+              {user && user.role === "admin" && (
+                <button
+                  onClick={() => onNavigate("/admin/dashboard")}
+                  className="mt-6 inline-flex items-center space-x-2 text-xs font-mono bg-stone-900 text-white hover:bg-stone-800 px-5 py-2.5 rounded-full transition-colors font-bold shadow-sm cursor-pointer"
+                  id="empty-redirect-admin"
+                >
+                  Manage Atelier ➜
+                </button>
+              )}
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="text-center py-20 px-6 bg-stone-50/50 border border-stone-200/40 rounded-2xl" id="shop-search-empty">
+              <Sparkles className="w-10 h-10 mx-auto text-stone-400 mb-3 animate-pulse" />
+              <h3 className="font-serif text-lg font-bold text-stone-700">No Scents Found</h3>
+              <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
+                No candles matched "{searchQuery}" under {selectedCategory} tab category. Please try a different search or filter.
+              </p>
+              <button
+                onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
+                className="mt-4 inline-block text-xs font-mono text-amber-800 underline font-semibold cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 animate-[fade-in_0.4s_ease-out]" id="candley-items-grid">
+              {filteredProducts.map((product, idx) => renderProductCard(product, idx))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Scents Inspired by Nature dual columns split panel - Perfectly captures the middle banner in the photo */}
@@ -466,76 +531,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
         </motion.div>
       </section>
 
-      {/* Catalog items search tools, categories & general inventory grid */}
-      <section className="mb-16" id="all-collections-section">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="text-center mb-8"
-        >
-          <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-[#8C6D58] font-bold block mb-1">
-            Complete Scent Library
-          </span>
-          <h2 className="font-serif text-2xl sm:text-3xl text-[#3A2B20] font-bold tracking-widest uppercase">
-            Our Collection
-          </h2>
-          <div className="w-10 h-[1.5px] bg-[#B19379]/45 mx-auto mt-2"></div>
-        </motion.div>
 
-        <div className="flex flex-col gap-6" id="all-collections-library-viewport">
-          {errorMsg && (
-            <div className="bg-red-50/70 backdrop-blur-md border border-red-200 text-red-900 p-4 rounded-2xl flex items-center text-sm" id="shop-error-alert">
-              <AlertCircle className="w-5 h-5 shrink-0 mr-2.5 text-red-600" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Catalog items load states check */}
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-24 bg-white/20 border border-white/30 rounded-2xl animate-pulse" id="shop-loading-spinner">
-              <div className="w-12 h-12 border-2 border-stone-300 border-t-amber-800 rounded-full animate-spin"></div>
-              <p className="text-xs text-stone-600 font-mono mt-4">Formating premium soy formulations...</p>
-            </div>
-          ) : products.length === 0 ? (
-            <div className="text-center py-20 px-6 bg-white/20 border border-stone-100 rounded-2xl" id="shop-empty-alert">
-              <Flame className="w-12 h-12 mx-auto text-amber-700/80 mb-4 animate-pulse" />
-              <h3 className="font-serif text-2xl font-semibold text-stone-800">No Active Burners</h3>
-              <p className="text-xs text-stone-500 mt-2 max-w-sm mx-auto leading-relaxed">
-                Our candle laboratory is currently formulating. Register or sign in with an Admin account credentials to instantly publish new aromatic products.
-              </p>
-              {user && user.role === "admin" && (
-                <button
-                  onClick={() => onNavigate("/admin/dashboard")}
-                  className="mt-6 inline-flex items-center space-x-2 text-xs font-mono bg-stone-900 text-white hover:bg-stone-800 px-5 py-2.5 rounded-full transition-colors font-bold shadow-sm cursor-pointer"
-                  id="empty-redirect-admin"
-                >
-                  Manage Atelier ➜
-                </button>
-              )}
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-20 px-6 bg-stone-50/50 border border-stone-200/40 rounded-2xl" id="shop-search-empty">
-              <Sparkles className="w-10 h-10 mx-auto text-stone-400 mb-3 animate-pulse" />
-              <h3 className="font-serif text-lg font-bold text-stone-700">No Scents Found</h3>
-              <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
-                No candles matched "{searchQuery}" under {selectedCategory} tab category. Please try a different search or filter.
-              </p>
-              <button
-                onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
-                className="mt-4 inline-block text-xs font-mono text-amber-800 underline font-semibold cursor-pointer"
-              >
-                Clear Filters
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 animate-[fade-in_0.4s_ease-out]" id="candley-items-grid">
-              {filteredProducts.map((product, idx) => renderProductCard(product, idx))}
-            </div>
-          )}
-        </div>
-      </section>
 
       {/* Custom Comments Section - High contrast critiques grid exactly matching the "Custom" section in the photo */}
       <section className="mt-16 mb-8 border-t border-[#E9DFD3]/65 pt-16" id="customer-opinions-block">

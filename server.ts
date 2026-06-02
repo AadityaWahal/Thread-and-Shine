@@ -326,7 +326,7 @@ const memoryCoupons: IDemoCoupon[] = [
   { _id: "coupon_1", code: "FIRST50", discountPercent: 50, appliesToDelivery: false, isActive: true }
 ];
 
-const memoryCategories: string[] = ["Classic", "Warm", "Floral", "Woody"];
+const memoryCategories: string[] = ["Classic", "Warm", "Floral", "Woody", "Bestseller"];
 
 let memoryStoreConfig = {
   siteName: "Enlight Candles",
@@ -1820,7 +1820,7 @@ function startSelfPingDaemon(url: string) {
       const pingUrl = `${url}/api/health?self_ping=${Date.now()}`;
       const res = await fetch(pingUrl, {
         headers: {
-          "User-Agent": "AuraKeepAliveDaemon/2.0",
+          "User-Agent": "EnlightKeepAliveDaemon/2.0",
           "Cache-Control": "no-cache",
           "Pragma": "no-cache"
         }
@@ -1867,7 +1867,7 @@ export async function startServer() {
   // Only bind port if not running in serverless ambient like Vercel
   if (!process.env.VERCEL) {
     app.listen(PORT, "0.0.0.0", () => {
-      console.log(`[SYSTEM RUNTIME] Aura Candle Express server fully energized on http://localhost:${PORT}`);
+       console.log(`[SYSTEM RUNTIME] Enlight Candle Express server fully energized on http://localhost:${PORT}`);
 
       // If Render automatically exposes the external URL as an environment variable, use it right away!
       if (process.env.RENDER_EXTERNAL_URL) {

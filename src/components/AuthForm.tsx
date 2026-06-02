@@ -195,7 +195,7 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
             ) : isLogin ? (
               <>
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Enter Aura</span>
+                <span>Enter Atelier</span>
               </>
             ) : (
               <>

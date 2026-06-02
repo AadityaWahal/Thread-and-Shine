@@ -751,7 +751,7 @@ export default function CartView({
                 </form>
 
                 <div className="text-[10px] text-stone-550 text-stone-500 font-sans leading-relaxed text-center" id="cart-simulation-disclaimer">
-                  ☘️ Aura Soy Candles are formulated and poured organically. Complete your checkout to trigger transaction booking and instant stock dispatch.
+                  ☘️ Our Luxury Soy Candles are formulated and poured organically. Complete your checkout to trigger transaction booking and instant stock dispatch.
                 </div>
               </div>
             </div>
