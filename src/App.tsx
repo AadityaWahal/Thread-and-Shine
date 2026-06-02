@@ -7,6 +7,7 @@ import AuthForm from "./components/AuthForm";
 import AdminForm from "./components/AdminForm";
 import CartView from "./components/CartView";
 import MyOrdersView from "./components/MyOrdersView";
+import ContactView from "./components/ContactView";
 import EnlightLogo from "./components/EnlightLogo";
 import { Sparkles, Heart, RefreshCw, Flame, Mail, ShieldAlert } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
@@ -117,7 +118,7 @@ export default function App() {
   // Synchronize dynamic routing paths
   useEffect(() => {
     const path = window.location.pathname;
-    const recognizedPaths = ["/login", "/admin/dashboard", "/cart", "/my-orders"];
+    const recognizedPaths = ["/login", "/admin/dashboard", "/cart", "/my-orders", "/contact"];
     if (recognizedPaths.includes(path)) {
       setCurrentPath(path);
     } else {
@@ -387,6 +388,22 @@ export default function App() {
               />
             </motion.div>
           )}
+
+          {currentPath === "/contact" && (
+            <motion.div
+              key="contact"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.25 }}
+              id="view-contact-container"
+            >
+              <ContactView 
+                onNavigate={navigateTo} 
+                storeConfig={storeConfig}
+              />
+            </motion.div>
+          )}
         </AnimatePresence>
       </main>
 
@@ -424,18 +441,28 @@ export default function App() {
           {/* Customer Support */}
           <div className="space-y-3">
             <h5 className="font-serif text-sm text-stone-300 tracking-wide font-medium">Atelier Support</h5>
-            <div className="space-y-2 text-xs text-stone-400">
+            <div className="space-y-3 text-xs text-stone-400">
               <p className="leading-relaxed text-stone-400">
-                Facing payment troubles or order issues? Get in touch with our live concierge desk.
+                Facing payment troubles or order issues? Get in touch with our live concierge desk or submit a dynamic inquiry.
               </p>
-              <a
-                href={`tel:${storeConfig?.supportPhone || "+919876543210"}`}
-                className="mt-2 inline-flex items-center space-x-2 bg-amber-500 hover:bg-amber-400 text-stone-950 font-sans font-bold text-xs py-2 px-4 rounded-xl shadow-md transition-all uppercase tracking-wider"
-                id="footer-support-dialer-link"
-              >
-                <span>📞 Call Concierge</span>
-              </a>
-              <p className="text-[10px] text-stone-550 font-mono mt-1">
+              <div className="flex flex-col gap-2 pt-0.5" id="footer-support-actions-container">
+                <button
+                  type="button"
+                  onClick={() => navigateTo("/contact")}
+                  className="w-full inline-flex items-center justify-center space-x-2 bg-stone-900 border border-stone-700/60 hover:bg-stone-850 text-amber-50 font-sans font-bold text-xs py-2 px-3 rounded-xl shadow-sm transition-all uppercase tracking-wider cursor-pointer"
+                  id="footer-contact-page-link"
+                >
+                  <span>✉️ Contact Scent Atelier</span>
+                </button>
+                <a
+                  href={`tel:${storeConfig?.supportPhone || "+919876543210"}`}
+                  className="w-full inline-flex items-center justify-center space-x-2 bg-amber-500 hover:bg-amber-400 text-stone-950 font-sans font-bold text-xs py-2 px-3 rounded-xl shadow-md transition-all uppercase tracking-wider"
+                  id="footer-support-dialer-link"
+                >
+                  <span>📞 Call Concierge</span>
+                </a>
+              </div>
+              <p className="text-[10px] text-stone-550 font-mono mt-0.5">
                 {storeConfig?.supportPhone || "+91 98765 43210"}
               </p>
             </div>

@@ -180,7 +180,11 @@ const StoreConfigSchema = new mongoose.Schema({
   siteName: { type: String, default: "Enlight Candles" },
   logoUrl: { type: String, default: "" },
   banners: { type: [String], default: [] },
-  supportPhone: { type: String, default: "+91 98765 43210" }
+  supportPhone: { type: String, default: "+91 98765 43210" },
+  supportEmail: { type: String, default: "support@enlightcandles.com" },
+  contactAddress: { type: String, default: "108 Serenade Labs, Candle Street, NY 10012" },
+  contactHeading: { type: String, default: "Have questions about our formulations?" },
+  contactDescription: { type: String, default: "Drop us a prompt or connect with our customer concierge team below. We typically respond within 2 hours." }
 });
 
 // Access existing compilation models or create new ones typed as any to bypass query strictness
@@ -336,7 +340,11 @@ let memoryStoreConfig = {
     "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&q=80&w=1200",
     "https://images.unsplash.com/photo-1596435764253-6535f2d74bb3?auto=format&fit=crop&q=80&w=1200"
   ],
-  supportPhone: "+91 98765 43210"
+  supportPhone: "+91 98765 43210",
+  supportEmail: "support@enlightcandles.com",
+  contactAddress: "108 Serenade Labs, Candle Street, NY 10012",
+  contactHeading: "Have questions about our formulations?",
+  contactDescription: "Drop us a prompt or connect with our customer concierge team below. We typically respond within 2 hours."
 };
 
 // Seed products if MongoDB starts fresh
@@ -1217,7 +1225,11 @@ app.get("/api/store-config", async (req, res) => {
         siteName: conf.siteName, 
         logoUrl: conf.logoUrl, 
         banners: conf.banners,
-        supportPhone: conf.supportPhone || "+91 98765 43210"
+        supportPhone: conf.supportPhone || "+91 98765 43210",
+        supportEmail: conf.supportEmail || "support@enlightcandles.com",
+        contactAddress: conf.contactAddress || "108 Serenade Labs, Candle Street, NY 10012",
+        contactHeading: conf.contactHeading || "Have questions about our formulations?",
+        contactDescription: conf.contactDescription || "Drop us a prompt or connect with our customer concierge team below. We typically respond within 2 hours."
       });
     } else {
       return res.json({ 
@@ -1225,7 +1237,11 @@ app.get("/api/store-config", async (req, res) => {
         siteName: memoryStoreConfig.siteName, 
         logoUrl: memoryStoreConfig.logoUrl, 
         banners: memoryStoreConfig.banners,
-        supportPhone: memoryStoreConfig.supportPhone || "+91 98765 43210"
+        supportPhone: memoryStoreConfig.supportPhone || "+91 98765 43210",
+        supportEmail: memoryStoreConfig.supportEmail || "support@enlightcandles.com",
+        contactAddress: memoryStoreConfig.contactAddress || "108 Serenade Labs, Candle Street, NY 10012",
+        contactHeading: memoryStoreConfig.contactHeading || "Have questions about our formulations?",
+        contactDescription: memoryStoreConfig.contactDescription || "Drop us a prompt or connect with our customer concierge team below. We typically respond within 2 hours."
       });
     }
   } catch (err: any) {
@@ -1236,13 +1252,17 @@ app.get("/api/store-config", async (req, res) => {
 // 9c. Administrator POST to update dynamic branding and sliders (Administrative Only)
 app.post("/api/admin/store-config", verifyAdmin, async (req, res) => {
   try {
-    const { siteName, logoUrl, banners, supportPhone } = req.body;
+    const { siteName, logoUrl, banners, supportPhone, supportEmail, contactAddress, contactHeading, contactDescription } = req.body;
     if (!siteName || !siteName.trim()) {
       return res.status(400).json({ error: "Website dynamic name cannot be blank." });
     }
 
     const cleanBanners = Array.isArray(banners) ? banners.map((b: string) => b.trim()).filter((b: string) => !!b) : [];
     const cleanSupportPhone = (supportPhone || "+91 98765 43210").trim();
+    const cleanSupportEmail = (supportEmail || "support@enlightcandles.com").trim();
+    const cleanContactAddress = (contactAddress || "108 Serenade Labs, Candle Street, NY 10012").trim();
+    const cleanContactHeading = (contactHeading || "Have questions about our formulations?").trim();
+    const cleanContactDescription = (contactDescription || "Drop us a prompt or connect with our customer concierge team below. We typically respond within 2 hours.").trim();
 
     // Auto-upload store logo if provided as a base64 string
     let finalLogoUrl = logoUrl;
@@ -1263,46 +1283,74 @@ app.post("/api/admin/store-config", verifyAdmin, async (req, res) => {
           siteName: siteName.trim(),
           logoUrl: (finalLogoUrl || "").trim(),
           banners: cleanBanners,
-          supportPhone: cleanSupportPhone
+          supportPhone: cleanSupportPhone,
+          supportEmail: cleanSupportEmail,
+          contactAddress: cleanContactAddress,
+          contactHeading: cleanContactHeading,
+          contactDescription: cleanContactDescription
         });
       } else {
         conf.siteName = siteName.trim();
         conf.logoUrl = (finalLogoUrl || "").trim();
         conf.banners = cleanBanners;
         conf.supportPhone = cleanSupportPhone;
+        conf.supportEmail = cleanSupportEmail;
+        conf.contactAddress = cleanContactAddress;
+        conf.contactHeading = cleanContactHeading;
+        conf.contactDescription = cleanContactDescription;
       }
       conf.markModified("siteName");
       conf.markModified("logoUrl");
       conf.markModified("banners");
       conf.markModified("supportPhone");
+      conf.markModified("supportEmail");
+      conf.markModified("contactAddress");
+      conf.markModified("contactHeading");
+      conf.markModified("contactDescription");
       await conf.save();
       // Also sync back to memoryStoreConfig
       memoryStoreConfig = {
         siteName: conf.siteName,
         logoUrl: conf.logoUrl,
         banners: conf.banners,
-        supportPhone: conf.supportPhone
+        supportPhone: conf.supportPhone,
+        supportEmail: conf.supportEmail,
+        contactAddress: conf.contactAddress,
+        contactHeading: conf.contactHeading,
+        contactDescription: conf.contactDescription
       };
       return res.json({ 
         success: true, 
         siteName: conf.siteName, 
         logoUrl: conf.logoUrl, 
         banners: conf.banners,
-        supportPhone: conf.supportPhone
+        supportPhone: conf.supportPhone,
+        supportEmail: conf.supportEmail,
+        contactAddress: conf.contactAddress,
+        contactHeading: conf.contactHeading,
+        contactDescription: conf.contactDescription
       });
     } else {
       memoryStoreConfig = {
         siteName: siteName.trim(),
         logoUrl: (finalLogoUrl || "").trim(),
         banners: cleanBanners,
-        supportPhone: cleanSupportPhone
+        supportPhone: cleanSupportPhone,
+        supportEmail: cleanSupportEmail,
+        contactAddress: cleanContactAddress,
+        contactHeading: cleanContactHeading,
+        contactDescription: cleanContactDescription
       };
       return res.json({ 
         success: true, 
         siteName: memoryStoreConfig.siteName, 
         logoUrl: memoryStoreConfig.logoUrl, 
         banners: memoryStoreConfig.banners,
-        supportPhone: memoryStoreConfig.supportPhone
+        supportPhone: memoryStoreConfig.supportPhone,
+        supportEmail: memoryStoreConfig.supportEmail,
+        contactAddress: memoryStoreConfig.contactAddress,
+        contactHeading: memoryStoreConfig.contactHeading,
+        contactDescription: memoryStoreConfig.contactDescription
       });
     }
   } catch (err: any) {

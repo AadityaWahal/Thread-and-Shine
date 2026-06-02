@@ -75,6 +75,10 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
   const [siteNameInput, setSiteNameInput] = useState(storeConfig?.siteName || "Enlight Candles");
   const [logoUrlInput, setLogoUrlInput] = useState(storeConfig?.logoUrl || "");
   const [supportPhoneInput, setSupportPhoneInput] = useState(storeConfig?.supportPhone || "+91 98765 43210");
+  const [supportEmailInput, setSupportEmailInput] = useState(storeConfig?.supportEmail || "support@enlightcandles.com");
+  const [contactAddressInput, setContactAddressInput] = useState(storeConfig?.contactAddress || "108 Serenade Labs, Candle Street, NY 10012");
+  const [contactHeadingInput, setContactHeadingInput] = useState(storeConfig?.contactHeading || "Have questions about our formulations?");
+  const [contactDescriptionInput, setContactDescriptionInput] = useState(storeConfig?.contactDescription || "Drop us a prompt or connect with our customer concierge team below. We typically respond within 2 hours.");
   const [newBannerInput, setNewBannerInput] = useState("");
   const [bannersList, setBannersList] = useState<string[]>(storeConfig?.banners || []);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -89,6 +93,18 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
       if (storeConfig.supportPhone) {
         setSupportPhoneInput(storeConfig.supportPhone);
       }
+      if (storeConfig.supportEmail) {
+        setSupportEmailInput(storeConfig.supportEmail);
+      }
+      if (storeConfig.contactAddress) {
+        setContactAddressInput(storeConfig.contactAddress);
+      }
+      if (storeConfig.contactHeading) {
+        setContactHeadingInput(storeConfig.contactHeading);
+      }
+      if (storeConfig.contactDescription) {
+        setContactDescriptionInput(storeConfig.contactDescription);
+      }
       setBannersList(storeConfig.banners || []);
     }
   }, [storeConfig]);
@@ -102,7 +118,11 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
           siteName: name,
           logoUrl: logo,
           banners: banners,
-          supportPhone: supportPhoneInput
+          supportPhone: supportPhoneInput,
+          supportEmail: supportEmailInput,
+          contactAddress: contactAddressInput,
+          contactHeading: contactHeadingInput,
+          contactDescription: contactDescriptionInput
         })
       });
       const data = await res.json();
@@ -133,7 +153,11 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
           siteName: siteNameInput,
           logoUrl: logoUrlInput,
           banners: targetBanners,
-          supportPhone: supportPhoneInput
+          supportPhone: supportPhoneInput,
+          supportEmail: supportEmailInput,
+          contactAddress: contactAddressInput,
+          contactHeading: contactHeadingInput,
+          contactDescription: contactDescriptionInput
         })
       });
       const data = await res.json();
@@ -1486,6 +1510,67 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                         <p className="text-[10px] text-stone-400 mt-1">Used for customer helpline links and fallback iOS dialer triggers when an order fails.</p>
                       </div>
 
+                      {/* Contact Page Customization Info */}
+                      <div className="border-t border-stone-100 pt-4 space-y-4">
+                        <h4 className="text-xs font-mono uppercase tracking-wider text-amber-800 font-bold">2. Contact Us Page Customization</h4>
+                        
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider mb-1">
+                            Contact Form Header Heading
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={contactHeadingInput}
+                            onChange={(e) => setContactHeadingInput(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-500 text-xs text-stone-900 rounded-lg py-2 px-3 placeholder:text-stone-400 transition-colors"
+                            placeholder="Have questions about our formulations?"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider mb-1">
+                            Contact Form Header Subtitle
+                          </label>
+                          <textarea
+                            rows={3}
+                            required
+                            value={contactDescriptionInput}
+                            onChange={(e) => setContactDescriptionInput(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-500 text-xs text-stone-900 rounded-lg py-2 px-3 placeholder:text-stone-400 transition-colors"
+                            placeholder="Drop us a prompt or connect with our customer concierge team..."
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider mb-1">
+                            Contact Support Email
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={supportEmailInput}
+                            onChange={(e) => setSupportEmailInput(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-500 text-xs text-stone-900 rounded-lg py-2 px-3 placeholder:text-stone-400 transition-colors"
+                            placeholder="support@enlightcandles.com"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider mb-1">
+                            Atelier Physical Address
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={contactAddressInput}
+                            onChange={(e) => setContactAddressInput(e.target.value)}
+                            className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-500 text-xs text-stone-900 rounded-lg py-2 px-3 placeholder:text-stone-400 transition-colors"
+                            placeholder="108 Serenade Labs, Candle Street, NY 10012"
+                          />
+                        </div>
+                      </div>
+
                       <div className="space-y-3">
                         <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider font-bold">
                           Custom Logo (JPG/PNG Upload or Link URL)
@@ -1556,7 +1641,7 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
 
                     {/* Banner Image URL builder */}
                     <div className="border-t border-stone-100 pt-6 space-y-4">
-                      <h4 className="text-xs font-mono uppercase tracking-wider text-stone-400 font-bold">2. Promotional Banners Setup</h4>
+                      <h4 className="text-xs font-mono uppercase tracking-wider text-stone-400 font-bold">3. Promotional Banners Setup</h4>
                       
                       <div className="space-y-3">
                         <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider font-bold">

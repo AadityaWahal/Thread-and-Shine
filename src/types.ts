@@ -70,5 +70,9 @@ export interface StoreConfig {
   logoUrl: string;
   banners: string[];
   supportPhone?: string;
+  supportEmail?: string;
+  contactAddress?: string;
+  contactHeading?: string;
+  contactDescription?: string;
 }
 
