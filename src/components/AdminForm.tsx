@@ -84,7 +84,7 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
   const [savingConfig, setSavingConfig] = useState(false);
 
   // Styled modal deletion confirmation target
-  const [deleteConfirmation, setDeleteConfirmation] = useState<{ id: string; type: "product" | "coupon"; titleName: string } | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{ id: string; type: "product" | "coupon" | "category"; titleName: string } | null>(null);
 
   useEffect(() => {
     if (storeConfig) {
@@ -386,6 +386,35 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
       setErrorMsg(err.message);
     } finally {
       setCreatingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = (catName: string) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setDeleteConfirmation({
+      id: catName,
+      type: "category",
+      titleName: catName
+    });
+  };
+
+  const handleExecuteDeleteCategory = async (catName: string) => {
+    setDeleteConfirmation(null);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await fetch(`/api/admin/categories/${encodeURIComponent(catName)}`, {
+        method: "DELETE"
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to delete category");
+      }
+      setSuccessMsg(`Category tag "${catName}" has been successfully removed.`);
+      fetchCategories();
+    } catch (err: any) {
+      setErrorMsg(err.message);
     }
   };
 
@@ -1447,9 +1476,17 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                   ) : (
                     <div className="mt-4 flex flex-wrap gap-2.5">
                       {categories.map((cat, i) => (
-                        <span key={i} className="text-[11px] bg-stone-50 border border-stone-200 hover:border-stone-450 text-stone-700 font-mono font-bold px-3 py-1.5 rounded-xl shadow-sm transition-all select-none">
-                          🏷️ {cat}
-                        </span>
+                        <div key={i} className="inline-flex items-center space-x-1.5 text-[11px] bg-stone-50 border border-stone-200 hover:border-red-350 hover:bg-red-50/20 text-stone-700 font-mono font-bold pl-3 pr-2 py-1.5 rounded-xl shadow-sm transition-all">
+                          <span>🏷️ {cat}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(cat)}
+                            className="text-stone-400 hover:text-red-700 p-0.5 rounded-full hover:bg-stone-200/50 transition-all cursor-pointer"
+                            title={`Remove category: ${cat}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -1810,7 +1847,7 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
               <div className="space-y-1">
                 <h4 className="font-serif text-base font-bold text-stone-900">Are you absolute certain?</h4>
                 <p className="text-xs text-stone-500 leading-normal">
-                  You are requested to permanently delete the {deleteConfirmation.type === "product" ? "product item" : "promotional coupon"}:{" "}
+                  You are requested to permanently delete the {deleteConfirmation.type === "product" ? "product item" : deleteConfirmation.type === "category" ? "scent category tag" : "promotional coupon"}:{" "}
                   <strong className="text-stone-800 break-all">"{deleteConfirmation.titleName}"</strong>. This operation is absolutely irreversible.
                 </p>
               </div>
@@ -1829,6 +1866,8 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                 onClick={() => {
                   if (deleteConfirmation.type === "product") {
                     handleExecuteDeleteProduct(deleteConfirmation.id, deleteConfirmation.titleName);
+                  } else if (deleteConfirmation.type === "category") {
+                    handleExecuteDeleteCategory(deleteConfirmation.id);
                   } else {
                     handleExecuteDeleteCoupon(deleteConfirmation.id, deleteConfirmation.titleName);
                   }

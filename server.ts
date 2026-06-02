@@ -1651,6 +1651,32 @@ app.post("/api/admin/categories", verifyAdmin, async (req, res) => {
   }
 });
 
+app.delete("/api/admin/categories/:name", verifyAdmin, async (req, res) => {
+  try {
+    const { name } = req.params;
+    if (!name) {
+      return res.status(400).json({ error: "Category name parameter is required." });
+    }
+    const targetName = name.trim();
+    if (mongooseConnected) {
+      const result = await Category.deleteOne({ name: targetName });
+      if (result.deletedCount === 0) {
+        return res.status(404).json({ error: "Category not found in database." });
+      }
+      return res.json({ success: true, message: `Category ${targetName} removed successfully.` });
+    } else {
+      const index = memoryCategories.findIndex(c => c.toLowerCase() === targetName.toLowerCase());
+      if (index !== -1) {
+        memoryCategories.splice(index, 1);
+        return res.json({ success: true, message: `Category ${targetName} removed from memory.` });
+      }
+      return res.status(404).json({ error: "Category not found in memory." });
+    }
+  } catch (err: any) {
+    return res.status(500).json({ error: "Failed to delete category: " + err.message });
+  }
+});
+
 // 15. Coupon admin and checkouts routes
 app.get("/api/admin/coupons", verifyAdmin, async (req, res) => {
   try {
