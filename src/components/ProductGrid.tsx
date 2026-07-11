@@ -47,6 +47,7 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [justAddedProductIds, setJustAddedProductIds] = useState<{ [id: string]: boolean }>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -200,13 +201,30 @@ export default function ProductGrid({ user, onNavigate, onAddToCart, storeConfig
               onClick={(e) => {
                 e.stopPropagation();
                 onAddToCart(product);
+                setJustAddedProductIds(prev => ({ ...prev, [product._id]: true }));
+                setTimeout(() => {
+                  setJustAddedProductIds(prev => ({ ...prev, [product._id]: false }));
+                }, 2000);
               }}
-              className="inline-flex items-center space-x-1 text-[11px] font-serif font-bold text-white bg-stone-950 hover:bg-stone-850 px-3 py-1.5 rounded-lg shadow-xs transition-all cursor-pointer whitespace-nowrap"
+              className={`inline-flex items-center space-x-1 text-[11px] font-sans font-bold text-white px-3 py-1.5 rounded-lg shadow-xs transition-all duration-300 cursor-pointer whitespace-nowrap ${
+                justAddedProductIds[product._id]
+                  ? "bg-emerald-600 hover:bg-emerald-700 animate-[pulse_1s_infinite]"
+                  : "bg-stone-950 hover:bg-stone-850"
+              }`}
               id={`add-to-cart-btn-${product._id}`}
               title="Add Scent to Cart"
             >
-              <ShoppingBag className="w-3.5 h-3.5 text-amber-200" />
-              <span>Add</span>
+              {justAddedProductIds[product._id] ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-200 animate-bounce" />
+                  <span>one thing is added</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="w-3.5 h-3.5 text-amber-200" />
+                  <span>Add</span>
+                </>
+              )}
             </button>
           </div>
         </div>

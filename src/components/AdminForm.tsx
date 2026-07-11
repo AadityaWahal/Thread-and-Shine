@@ -86,6 +86,9 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
   // Styled modal deletion confirmation target
   const [deleteConfirmation, setDeleteConfirmation] = useState<{ id: string; type: "product" | "coupon" | "category"; titleName: string } | null>(null);
 
+  // Warning modal state when marking order as Failed (automatic refund)
+  const [failedRemarkWarning, setFailedRemarkWarning] = useState<{ orderId: string; totalAmount: number; paymentId: string } | null>(null);
+
   useEffect(() => {
     if (storeConfig) {
       setSiteNameInput(storeConfig.siteName || "Enlight Candles");
@@ -319,6 +322,8 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
   const [couponCodeIn, setCouponCodeIn] = useState("");
   const [discountPercentIn, setDiscountPercentIn] = useState("50");
   const [appliesToDeliveryIn, setAppliesToDeliveryIn] = useState(false);
+  const [isSingleUseIn, setIsSingleUseIn] = useState(false);
+  const [minSubtotalIn, setMinSubtotalIn] = useState("0");
   const [creatingCoupon, setCreatingCoupon] = useState(false);
 
   // Preset Unsplash imagery for rapid demo candle creations
@@ -431,7 +436,9 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
         body: JSON.stringify({
           code: couponCodeIn.toUpperCase().trim(),
           discountPercent: Number(discountPercentIn),
-          appliesToDelivery: appliesToDeliveryIn
+          appliesToDelivery: appliesToDeliveryIn,
+          isSingleUse: isSingleUseIn,
+          minSubtotal: Number(minSubtotalIn) || 0
         })
       });
       const data = await res.json();
@@ -442,6 +449,8 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
       setCouponCodeIn("");
       setDiscountPercentIn("50");
       setAppliesToDeliveryIn(false);
+      setIsSingleUseIn(false);
+      setMinSubtotalIn("0");
       fetchCoupons();
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -1264,7 +1273,18 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                                 <td className="py-3 px-3 text-center">
                                   <select
                                     value={ord.remark || "Yet to Confirm"}
-                                    onChange={(e) => handleUpdateRemark(ord._id, e.target.value)}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      if (val === "Failed") {
+                                        setFailedRemarkWarning({
+                                          orderId: ord._id,
+                                          totalAmount: ord.totalAmount,
+                                          paymentId: ord.paymentId || ""
+                                        });
+                                      } else {
+                                        handleUpdateRemark(ord._id, val);
+                                      }
+                                    }}
                                     className="bg-stone-50 border border-stone-250 hover:border-stone-400 rounded-lg px-2 py-1 text-[11px] text-stone-800 font-bold focus:outline-none focus:ring-1 focus:ring-stone-400 transition-all cursor-pointer select-none mx-auto block"
                                     id={`select-remark-${ord._id}`}
                                   >
@@ -1296,7 +1316,7 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6" id="tab-coupons-panel">
               
               {/* Left Column: Create Coupons */}
-              <div className="xl:col-span-5" id="coupon-management-panel">
+              <div className="xl:col-span-4" id="coupon-management-panel">
                 <div className="bg-white border border-stone-200 rounded-3xl p-6 space-y-4 shadow-sm">
                   <h3 className="font-serif text-[15px] font-bold text-stone-900 border-b border-stone-200/40 pb-2.5 flex items-center space-x-2">
                     <Sliders className="w-4 h-4 text-stone-800" />
@@ -1335,6 +1355,40 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                       />
                     </div>
 
+                    <div>
+                      <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider mb-1">
+                        Usage Frequency *
+                      </label>
+                      <select
+                        value={isSingleUseIn ? "once" : "infinite"}
+                        onChange={(e) => setIsSingleUseIn(e.target.value === "once")}
+                        className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-500 text-xs text-stone-900 rounded-lg py-2 px-3 transition-colors cursor-pointer"
+                        id="admin-coupon-usage-select"
+                      >
+                        <option value="infinite">🔥 Unlimited (usable every time)</option>
+                        <option value="once">✨ Single Use (usable only once)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-mono uppercase text-stone-500 tracking-wider mb-1">
+                        Minimum Order Threshold (₹)
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={minSubtotalIn}
+                        onChange={(e) => setMinSubtotalIn(e.target.value)}
+                        className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 focus:border-stone-500 text-xs text-stone-950 rounded-lg py-2 px-3 font-mono"
+                        placeholder="e.g. 1000 (0 for no limit)"
+                        id="admin-coupon-min-subtotal-field"
+                      />
+                      <p className="text-[9px] text-stone-400 mt-1 leading-normal">
+                        Coupon is only valid when cart subtotal is at least this amount.
+                      </p>
+                    </div>
+
                     <div className="flex items-start space-x-2 pt-1 select-none">
                       <input
                         type="checkbox"
@@ -1361,7 +1415,7 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
               </div>
 
               {/* Right Column: Active Coupons Table list */}
-              <div className="xl:col-span-12" id="coupon-register-panel">
+              <div className="xl:col-span-8" id="coupon-register-panel">
                 <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-sm">
                   <h3 className="font-serif text-[15px] font-bold text-stone-900 border-b border-stone-200/40 pb-2.5 flex items-center space-x-2">
                     <Key className="w-4 h-4 text-stone-800" />
@@ -1379,8 +1433,10 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                         <thead className="bg-stone-50 font-mono text-[9px] uppercase tracking-wider text-stone-500 text-left">
                           <tr>
                             <th className="py-2.5 px-3 rounded-l-lg">Promo Code Name</th>
-                            <th className="py-2.5 px-3">Marked Percent Discount</th>
-                            <th className="py-2.5 px-3">Applies For Surcharges</th>
+                            <th className="py-2.5 px-3">Percent Discount</th>
+                            <th className="py-2.5 px-3">Usage Limit</th>
+                            <th className="py-2.5 px-3">Min Order</th>
+                            <th className="py-2.5 px-3">Applies Surcharges</th>
                             <th className="py-2.5 px-3 rounded-r-lg text-right">Actions</th>
                           </tr>
                         </thead>
@@ -1390,21 +1446,31 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                               <td className="py-3 px-3">
                                 <span className="bg-amber-100 text-amber-950 px-2 py-0.5 rounded font-mono font-bold">{c.code}</span>
                               </td>
-                              <td className="py-3 px-3 font-semibold text-stone-800 pl-4 font-mono">
-                                {c.discountPercent}% OFF Scented candles
+                              <td className="py-3 px-3 font-semibold text-stone-800 font-mono">
+                                {c.discountPercent}% OFF
+                              </td>
+                              <td className="py-3 px-3">
+                                {c.isSingleUse ? (
+                                  <span className="text-red-700 bg-red-50 text-[9px] font-sans px-2 py-0.5 rounded-full font-bold border border-red-100">✨ Once Only</span>
+                                ) : (
+                                  <span className="text-emerald-700 bg-emerald-50 text-[9px] font-sans px-2 py-0.5 rounded-full font-bold border border-emerald-100">🔥 Every Time</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 font-bold text-stone-800 font-mono">
+                                {c.minSubtotal && c.minSubtotal > 0 ? `₹${c.minSubtotal.toLocaleString("en-IN")}` : <span className="text-stone-400 font-sans font-normal text-[10px]">No threshold</span>}
                               </td>
                               <td className="py-3 px-3 text-[11px] font-sans">
                                 {c.appliesToDelivery ? (
-                                  <span className="text-emerald-700 font-bold">&#10003; Yes (Free billing)</span>
+                                  <span className="text-emerald-700 font-bold">&#10003; Free Billing</span>
                                 ) : (
-                                  <span className="text-stone-400">No (Delivery surcharge applies)</span>
+                                  <span className="text-stone-400">Regular</span>
                                 )}
                               </td>
                               <td className="py-3 px-3 text-right">
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteCoupon(c._id, c.code)}
-                                  className="text-stone-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition-colors inline-flex items-center justify-center"
+                                  className="text-stone-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition-colors inline-flex items-center justify-center cursor-pointer"
                                   title={`Delete coupon code ${c.code}`}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1875,6 +1941,60 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
                 className="px-4 py-2 rounded-xl text-xs font-serif font-black bg-red-650 hover:bg-red-700 text-white transition-colors cursor-pointer"
               >
                 Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ⚠️ HEURISTIC AUTOMATIC REFUND WARNING DIALOG (Failed order Remark warning) */}
+      {failedRemarkWarning && (
+        <div className="fixed inset-0 bg-stone-900/70 backdrop-blur-xs z-[9999] flex items-center justify-center p-4" id="order-failed-refund-warning-modal">
+          <div className="bg-white border border-stone-200 shadow-2xl rounded-3xl w-full max-w-md overflow-hidden p-6 space-y-5">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center shrink-0 border border-amber-100 text-xl">
+                ⚠️
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-serif text-base font-bold text-stone-900">Mark Order status as Failed?</h4>
+                <p className="text-xs text-stone-600 leading-normal">
+                  You are changing the remark status of Order <strong className="font-mono text-stone-900 bg-stone-100 px-1 py-0.5 rounded">#{failedRemarkWarning.orderId}</strong> to <span className="text-red-700 font-bold">"Failed"</span>.
+                </p>
+                <div className="mt-2.5 p-3.5 bg-red-50/50 border border-red-150 rounded-2xl text-xs text-red-700 space-y-1.5">
+                  <p className="font-bold">🚨 Refund Action Pending Direct Launch:</p>
+                  <p className="leading-relaxed">
+                    By confirming this status, the Scent Atelier reserve alchemist engine will <strong className="text-red-800">automatically release ₹{failedRemarkWarning.totalAmount.toLocaleString("en-IN")} back to the customer's bank account</strong>.
+                  </p>
+                  {failedRemarkWarning.paymentId ? (
+                    <p className="text-[10px] text-stone-500 font-mono mt-1">
+                      Target Payment ID: {failedRemarkWarning.paymentId}
+                    </p>
+                  ) : (
+                    <p className="text-[10px] text-stone-500 font-mono mt-1">
+                      Mode: Simulated Checkout (Automatic Demo Ledger Refund Rollback)
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => setFailedRemarkWarning(null)}
+                className="px-4 py-2 rounded-xl text-xs font-serif font-bold text-stone-550 hover:bg-stone-50 hover:text-stone-800 border border-stone-200 transition-colors cursor-pointer"
+              >
+                No, Keep Current Status
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleUpdateRemark(failedRemarkWarning.orderId, "Failed");
+                  setFailedRemarkWarning(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-serif font-black bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer uppercase tracking-wide"
+              >
+                Confirm & Refund Amount
               </button>
             </div>
           </div>

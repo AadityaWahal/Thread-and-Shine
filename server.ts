@@ -158,7 +158,8 @@ const OrderSchema = new mongoose.Schema({
   customerInstructions: { type: String, default: "" },
   paymentId: { type: String, default: "" },
   razorpayOrderId: { type: String, default: "" },
-  razorpaySignature: { type: String, default: "" }
+  razorpaySignature: { type: String, default: "" },
+  couponCode: { type: String, default: "" }
 });
 
 const DeliveryConfigSchema = new mongoose.Schema({
@@ -173,7 +174,9 @@ const CouponSchema = new mongoose.Schema({
   code: { type: String, required: true, unique: true },
   discountPercent: { type: Number, required: true },
   appliesToDelivery: { type: Boolean, default: false },
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
+  isSingleUse: { type: Boolean, default: false },
+  minSubtotal: { type: Number, default: 0 }
 });
 
 const StoreConfigSchema = new mongoose.Schema({
@@ -243,6 +246,11 @@ interface IDemoOrder {
   paymentStatus: string;
   orderDate: Date;
   remark?: string;
+  paymentId?: string;
+  razorpayOrderId?: string;
+  razorpaySignature?: string;
+  customerInstructions?: string;
+  couponCode?: string;
 }
 
 interface IDemoCoupon {
@@ -251,6 +259,8 @@ interface IDemoCoupon {
   discountPercent: number;
   appliesToDelivery: boolean;
   isActive: boolean;
+  isSingleUse?: boolean;
+  minSubtotal?: number;
 }
 
 const memoryUsers: IDemoUser[] = [];
@@ -327,7 +337,7 @@ const memoryProducts: IDemoProduct[] = [
 ];
 
 const memoryCoupons: IDemoCoupon[] = [
-  { _id: "coupon_1", code: "FIRST50", discountPercent: 50, appliesToDelivery: false, isActive: true }
+  { _id: "coupon_1", code: "FIRST50", discountPercent: 50, appliesToDelivery: false, isActive: true, isSingleUse: false, minSubtotal: 0 }
 ];
 
 const memoryCategories: string[] = ["Classic", "Warm", "Floral", "Woody", "Bestseller"];
@@ -1437,6 +1447,11 @@ app.post("/api/orders", async (req, res) => {
       });
     }
 
+    // Validate minSubtotal
+    if (appliedCoupon && appliedCoupon.minSubtotal && calculatedItemTotal < appliedCoupon.minSubtotal) {
+      return res.status(400).json({ error: `The applied coupon is valid only for orders of ₹${appliedCoupon.minSubtotal.toLocaleString("en-IN")} or more.` });
+    }
+
     // Calculate dynamic discount with specified Coupon
     let discountPercent = appliedCoupon ? appliedCoupon.discountPercent : 0;
     let finalItemsTotal = calculatedItemTotal;
@@ -1451,6 +1466,14 @@ app.post("/api/orders", async (req, res) => {
         // Gives discount on product price but not on delivery
         const discRatio = (100 - discountPercent) / 100;
         finalItemsTotal = Math.round(calculatedItemTotal * discRatio);
+      }
+
+      // If single-use coupon, deactivate it upon successful use
+      if (appliedCoupon.isSingleUse) {
+        appliedCoupon.isActive = false;
+        if (mongooseConnected) {
+          await appliedCoupon.save();
+        }
       }
     }
 
@@ -1472,7 +1495,8 @@ app.post("/api/orders", async (req, res) => {
         customerInstructions: (customerInstructions || "").trim(),
         paymentId: paymentId || "",
         razorpayOrderId: razorpayOrderId || "",
-        razorpaySignature: razorpaySignature || ""
+        razorpaySignature: razorpaySignature || "",
+        couponCode: appliedCoupon ? appliedCoupon.code : ""
       });
       await freshOrder.save();
 
@@ -1504,7 +1528,8 @@ app.post("/api/orders", async (req, res) => {
         customerInstructions: (customerInstructions || "").trim(),
         paymentId: paymentId || "",
         razorpayOrderId: razorpayOrderId || "",
-        razorpaySignature: razorpaySignature || ""
+        razorpaySignature: razorpaySignature || "",
+        couponCode: appliedCoupon ? appliedCoupon.code : ""
       };
       memoryOrders.unshift(freshMemOrder);
 
@@ -1693,13 +1718,15 @@ app.get("/api/admin/coupons", verifyAdmin, async (req, res) => {
 
 app.post("/api/admin/coupons", verifyAdmin, async (req, res) => {
   try {
-    const { code, discountPercent, appliesToDelivery } = req.body;
+    const { code, discountPercent, appliesToDelivery, isSingleUse, minSubtotal } = req.body;
     if (!code || isNaN(Number(discountPercent)) || Number(discountPercent) <= 0) {
       return res.status(400).json({ error: "Code and discountPercent must be a valid number higher than zero." });
     }
     const cleanCode = code.trim().toUpperCase();
     const percentNum = Math.min(100, Math.max(1, Number(discountPercent)));
     const deliveryBool = !!appliesToDelivery;
+    const singleUseBool = !!isSingleUse;
+    const minAmt = Math.max(0, Number(minSubtotal) || 0);
 
     if (mongooseConnected) {
       const existing = await Coupon.findOne({ code: cleanCode });
@@ -1710,7 +1737,9 @@ app.post("/api/admin/coupons", verifyAdmin, async (req, res) => {
         code: cleanCode,
         discountPercent: percentNum,
         appliesToDelivery: deliveryBool,
-        isActive: true
+        isActive: true,
+        isSingleUse: singleUseBool,
+        minSubtotal: minAmt
       });
       await newCoupon.save();
       return res.status(201).json({ success: true, coupon: newCoupon });
@@ -1724,7 +1753,9 @@ app.post("/api/admin/coupons", verifyAdmin, async (req, res) => {
         code: cleanCode,
         discountPercent: percentNum,
         appliesToDelivery: deliveryBool,
-        isActive: true
+        isActive: true,
+        isSingleUse: singleUseBool,
+        minSubtotal: minAmt
       };
       memoryCoupons.push(newCoupon);
       return res.status(201).json({ success: true, coupon: newCoupon });
@@ -1759,7 +1790,7 @@ app.delete("/api/admin/coupons/:id", verifyAdmin, async (req, res) => {
 
 app.post("/api/apply-coupon", async (req, res) => {
   try {
-    const { code } = req.body;
+    const { code, subtotal } = req.body;
     if (!code || typeof code !== "string") {
       return res.status(400).json({ error: "Coupon code is required." });
     }
@@ -1770,11 +1801,17 @@ app.post("/api/apply-coupon", async (req, res) => {
       if (!couponObj) {
         return res.status(404).json({ error: "Coupon code is invalid or has expired." });
       }
+      if (subtotal !== undefined && couponObj.minSubtotal && Number(subtotal) < couponObj.minSubtotal) {
+        return res.status(400).json({ error: `This coupon code is only valid for orders of ₹${couponObj.minSubtotal.toLocaleString("en-IN")} or more.` });
+      }
       return res.json({ coupon: couponObj });
     } else {
       const couponObj = memoryCoupons.find(c => c.code === cleanCode && c.isActive);
       if (!couponObj) {
         return res.status(404).json({ error: "Coupon code is invalid or has expired in memory." });
+      }
+      if (subtotal !== undefined && couponObj.minSubtotal && Number(subtotal) < couponObj.minSubtotal) {
+        return res.status(400).json({ error: `This coupon code is only valid for orders of ₹${couponObj.minSubtotal.toLocaleString("en-IN")} or more.` });
       }
       return res.json({ coupon: couponObj });
     }
@@ -1795,22 +1832,87 @@ app.put("/api/admin/orders/:id/remark", verifyAdmin, async (req, res) => {
     }
 
     if (mongooseConnected) {
-      const updatedOrder = await Order.findByIdAndUpdate(
-        id,
-        { remark },
-        { new: true }
-      );
-      if (!updatedOrder) {
+      const order = await Order.findById(id);
+      if (!order) {
         return res.status(404).json({ error: "Order not found." });
       }
-      return res.json({ success: true, order: updatedOrder });
+
+      order.remark = remark;
+
+      // Handle automatic Razorpay refund trigger when remark is set to Failed
+      // Zero-payment safety: ensure refund triggers only if paymentId exists and totalAmount is more than zero.
+      if (remark === "Failed" && order.paymentId && order.totalAmount > 0) {
+        try {
+          const rzp = getRazorpay();
+          if (rzp) {
+            console.log(`[Razorpay Refund Engine] Auto refunding payment ID: ${order.paymentId}...`);
+            // Attempt standard rzp.payments.refund API call
+            await rzp.payments.refund(order.paymentId, {
+              notes: { comments: "Auto-refunded via Scent Atelier because Order was changed to Failed status." }
+            });
+            console.log(`[Razorpay Refund Engine] Refund triggered successfully.`);
+          }
+        } catch (refundErr: any) {
+          console.error("[Razorpay Refund Engine] Mongoose Auto-refund failed or simulated checkout bypass:", refundErr.message);
+        }
+      }
+
+      // If we mark as Failed, reset coupon if it was single use
+      if (remark === "Failed" && order.couponCode) {
+        try {
+          const couponToReset = await Coupon.findOne({ code: order.couponCode });
+          if (couponToReset && couponToReset.isSingleUse) {
+            couponToReset.isActive = true;
+            await couponToReset.save();
+            console.log(`[Coupon Reset Engine] Reactivated single-use coupon: ${order.couponCode}`);
+          }
+        } catch (couponErr: any) {
+          console.error("[Coupon Reset Engine] Failed to reactivate coupon:", couponErr.message);
+        }
+      }
+
+      await order.save();
+      return res.json({ success: true, order });
     } else {
       const oIdx = memoryOrders.findIndex(o => o._id === id);
       if (oIdx === -1) {
         return res.status(404).json({ error: "Order not found in memory registry." });
       }
-      memoryOrders[oIdx].remark = remark;
-      return res.json({ success: true, order: memoryOrders[oIdx] });
+
+      const orderKey = memoryOrders[oIdx];
+      orderKey.remark = remark;
+
+      // Handle automatic Razorpay refund trigger for memory session
+      // Zero-payment safety: ensure refund triggers only if paymentId exists and totalAmount is more than zero.
+      if (remark === "Failed" && orderKey.paymentId && orderKey.totalAmount > 0) {
+        try {
+          const rzp = getRazorpay();
+          if (rzp) {
+            console.log(`[Razorpay Refund Engine] Auto refunding memory payment ID: ${orderKey.paymentId}...`);
+            await rzp.payments.refund(orderKey.paymentId, {
+              notes: { comments: "Auto-refunded via Scent Atelier because memory Order was changed to Failed status." }
+            });
+            console.log(`[Razorpay Refund Engine] Memory refund triggered successfully.`);
+          }
+        } catch (refundErr: any) {
+          console.error("[Razorpay Refund Engine] Memory Auto-refund failed or simulated checkout bypass:", refundErr.message);
+        }
+      }
+
+      // If we mark as Failed, reset memory coupon if it was single use
+      if (remark === "Failed" && orderKey.couponCode) {
+        try {
+          const couponToReset = memoryCoupons.find(c => c.code === orderKey.couponCode);
+          if (couponToReset && couponToReset.isSingleUse) {
+            couponToReset.isActive = true;
+            console.log(`[Coupon Reset Engine] Reactivated memory single-use coupon: ${orderKey.couponCode}`);
+          }
+        } catch (couponErr: any) {
+          console.error("[Coupon Reset Engine] Failed to reactivate memory coupon:", couponErr.message);
+        }
+      }
+
+      return res.json({ success: true, order: orderKey });
     }
   } catch (err: any) {
     return res.status(500).json({ error: "Failed to update order remark status: " + err.message });

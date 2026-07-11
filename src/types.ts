@@ -63,6 +63,8 @@ export interface Coupon {
   discountPercent: number;
   appliesToDelivery: boolean;
   isActive: boolean;
+  isSingleUse?: boolean;
+  minSubtotal?: number;
 }
 
 export interface StoreConfig {

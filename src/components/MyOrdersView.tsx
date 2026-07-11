@@ -242,7 +242,7 @@ export default function MyOrdersView({ user, onNavigate, storeConfig }: MyOrders
                     {val.remark === "Confirmed" ? "✨ Approved! Our candle alchemists have verified payment details and started hand-pouring designs." : ""}
                     {val.remark === "Shipped" ? "🚚 Out for Delivery! Our premium soy wax product package has been boxed and dispatched to your address." : ""}
                     {val.remark === "Delivered" ? "🌿 Poured and Delivered! We hope our hand-selected soy candles light up and soothe your home atmosphere." : ""}
-                    {val.remark === "Failed" ? "⚠️ Order Failed. Tap resolve issues call option below to contact our concierge support helpdesk immediately." : ""}
+                    {val.remark === "Failed" ? "⚠️ Order Failed. Don't worry, your payment will be backed. Tap call concierge below to get in touch with our live support team." : ""}
                   </p>
                 </div>
 
@@ -250,17 +250,17 @@ export default function MyOrdersView({ user, onNavigate, storeConfig }: MyOrders
                   <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                       <p className="font-serif font-bold text-red-900 text-sm flex items-center space-x-1.5">
-                        <span>⚠️ Order Processing Discrepancy Found</span>
+                        <span>⚠️ Order Cancelled / Refused</span>
                       </p>
                       <p className="text-xs text-red-700 leading-relaxed mt-1 max-w-xl">
-                        There was a discrepancy with your card payment authorization or coupon balance. Tap call concierge to connect with our live helpline desk directly to restore your order checkouts.
+                        Don't worry, your payment will be backed. If you have any ongoing queries, you can dial our direct customer help desk number below.
                       </p>
                     </div>
                     <a
                       href={`tel:${storeConfig?.supportPhone || "+919876543210"}`}
                       className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-sans font-bold text-xs rounded-xl shadow transition-colors shrink-0 select-none uppercase tracking-wider text-center"
                     >
-                      <span>📞 Call Concierge Support</span>
+                      <span>📞 Call Support {storeConfig?.supportPhone || "+919876543210"}</span>
                     </a>
                   </div>
                 )}
