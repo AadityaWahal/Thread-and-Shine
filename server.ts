@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import os from "os";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -13,18 +14,26 @@ dotenv.config();
 const app = express();
 const PORT = 3000;
 
-// Ensure uploads folder exists in workspace
-const uploadsDir = path.join(process.cwd(), "uploads");
+// Ensure uploads folder exists in workspace or serverless host environment
+let uploadsDir = path.join(process.cwd(), "uploads");
 try {
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 } catch (err) {
-  console.warn("[WARNING] Could not create local uploads folder (read-only environment):", err);
+  console.warn("[WARNING] Could not create workspace uploads folder (read-only environment). Using system temp uploads directory:", err);
+  uploadsDir = path.join(os.tmpdir(), "uploads");
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
 }
 
-// Serve uploaded images statically
+// Serve uploaded images statically for workspace and serverless uploads directories
+app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 app.use("/uploads", express.static(uploadsDir));
+if (uploadsDir !== path.join(process.cwd(), "uploads")) {
+  app.use("/uploads", express.static(path.join(os.tmpdir(), "uploads")));
+}
 
 app.use(express.json({ limit: "15mb" }));
 app.use(cookieParser());
@@ -408,6 +417,23 @@ async function seedProductsIfEmpty() {
 // JWT Secret Key (Safeguarded fallback)
 const JWT_SECRET = process.env.JWT_SECRET || "default_aura_candle_super_secret_for_jwt";
 
+// Standalone Admin Access Passphrase Key (Database independent with disk persistence fallback)
+let currentAdminPassword = process.env.ADMIN_PASSWORD || "admin123";
+const adminSecretPath = path.join(process.cwd(), "admin_secret.json");
+try {
+  if (fs.existsSync(adminSecretPath)) {
+    const rawData = fs.readFileSync(adminSecretPath, "utf-8");
+    const secretObj = JSON.parse(rawData);
+    if (secretObj && secretObj.adminPassword) {
+      currentAdminPassword = secretObj.adminPassword;
+      process.env.ADMIN_PASSWORD = secretObj.adminPassword;
+      console.log("[ADMIN] Loaded persisted admin password from disk.");
+    }
+  }
+} catch (err) {
+  console.warn("[ADMIN] Could not load persisted admin password from disk:", err);
+}
+
 // ----------------------------------------------------
 // RAZORPAY SENSITIVE CLIENT
 // ----------------------------------------------------
@@ -503,6 +529,23 @@ app.get("/api/auth/me", async (req, res) => {
   const sessionUser = getCurrentUser(req);
   if (!sessionUser) {
     return res.json({ user: null });
+  }
+
+  // Admin sessions are database-independent and handled statically
+  if (sessionUser.role === "admin" || sessionUser.userId === "admin_static_id") {
+    return res.json({
+      user: {
+        id: sessionUser.userId || "admin_static_id",
+        _id: sessionUser.userId || "admin_static_id",
+        email: sessionUser.email || "admin@store.local",
+        role: "admin",
+        address: "",
+        pinCode: "",
+        phone: "",
+        appliedCouponCode: "",
+        cart: []
+      }
+    });
   }
 
   try {
@@ -658,12 +701,123 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
-// 3. User login
+// 3a. Admin portal password login (Database independent)
+app.post("/api/auth/admin-login", async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password) {
+      return res.status(400).json({ error: "Admin access passphrase is required." });
+    }
+
+    if (password !== currentAdminPassword) {
+      return res.status(401).json({ error: "Invalid Admin access passphrase key." });
+    }
+
+    const token = jwt.sign(
+      { userId: "admin_static_id", role: "admin", email: "admin@store.local" },
+      JWT_SECRET,
+      { expiresIn: "30d" }
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 30 * 24 * 60 * 60 * 1000
+    });
+
+    return res.json({
+      success: true,
+      token: token,
+      user: {
+        id: "admin_static_id",
+        _id: "admin_static_id",
+        email: "admin@store.local",
+        role: "admin",
+        address: "",
+        pinCode: "",
+        phone: "",
+        appliedCouponCode: "",
+        cart: []
+      }
+    });
+  } catch (err: any) {
+    console.error("Admin portal login error:", err);
+    return res.status(500).json({ error: "System error during admin authentication: " + err.message });
+  }
+});
+
+// 3a.2. Admin Change Passphrase
+app.post("/api/admin/change-password", verifyAdmin, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!newPassword || typeof newPassword !== "string" || newPassword.trim().length < 4) {
+      return res.status(400).json({ error: "New admin password must be at least 4 characters long." });
+    }
+
+    if (currentPassword && currentPassword !== currentAdminPassword) {
+      return res.status(400).json({ error: "Current admin password does not match." });
+    }
+
+    currentAdminPassword = newPassword.trim();
+    process.env.ADMIN_PASSWORD = currentAdminPassword;
+
+    try {
+      fs.writeFileSync(adminSecretPath, JSON.stringify({ adminPassword: currentAdminPassword }, null, 2));
+      console.log("[ADMIN] Successfully saved new admin password to disk.");
+    } catch (diskErr) {
+      console.warn("[ADMIN] Could not write admin_secret.json to workspace disk:", diskErr);
+    }
+
+    return res.json({ success: true, message: "Admin passphrase successfully updated!" });
+  } catch (err: any) {
+    console.error("Change admin password failure:", err);
+    return res.status(500).json({ error: "System failure updating admin password: " + err.message });
+  }
+});
+
+// 3b. User and Admin login
 app.post("/api/auth/login", async (req, res) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: "Email and password are required." });
+    if (!password) {
+      return res.status(400).json({ error: "Password is required." });
+    }
+
+    // Direct Admin Passphrase check (Bypasses database completely)
+    if (password === currentAdminPassword) {
+      const token = jwt.sign(
+        { userId: "admin_static_id", role: "admin", email: "admin@store.local" },
+        JWT_SECRET,
+        { expiresIn: "30d" }
+      );
+
+      res.cookie("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: 30 * 24 * 60 * 60 * 1000
+      });
+
+      return res.json({
+        success: true,
+        token: token,
+        user: {
+          id: "admin_static_id",
+          _id: "admin_static_id",
+          email: "admin@store.local",
+          role: "admin",
+          address: "",
+          pinCode: "",
+          phone: "",
+          appliedCouponCode: "",
+          cart: []
+        }
+      });
+    }
+
+    if (!email) {
+      return res.status(400).json({ error: "Email address is required for client account login." });
     }
 
     if (mongooseConnected) {
@@ -1111,46 +1265,9 @@ app.post("/api/admin/delivery-config", verifyAdmin, async (req, res) => {
   }
 });
 
-// 9ab. Admin File Upload and Deletion Endpoints (Local disk storage)
-// 9aa. Helper and Unified Pipeline for Asset Storage & Base64 Cloud Uploads
+// 9ab. Serverless & Website Direct Image Storage Pipeline (ImageKit removed)
 async function processImageUpload(base64Data: string, prefix: string): Promise<string> {
-  const imagekitPrivateKey = process.env.IMAGEKIT_PRIVATE_KEY;
-  const isStoreAdminAsset = prefix === "logo" || prefix === "banner" || prefix === "brand" || prefix === "asset";
-
-  if (imagekitPrivateKey && !isStoreAdminAsset) {
-    console.log(`[IMAGEKIT] Uploading asset via Cloud API to ImageKit.io for prefix: "${prefix}"...`);
-    try {
-      const filename = `${prefix || "img"}_${Date.now()}.png`;
-      const formData = new FormData();
-      formData.append("file", base64Data);
-      formData.append("fileName", filename);
-      formData.append("useUniqueFileName", "true");
-
-      const authHeader = `Basic ${Buffer.from(`${imagekitPrivateKey}:`).toString("base64")}`;
-      const imagekitResponse = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
-        method: "POST",
-        headers: {
-          Authorization: authHeader
-        },
-        body: formData
-      });
-
-      if (!imagekitResponse.ok) {
-        const errMsg = await imagekitResponse.text();
-        throw new Error(`ImageKit.io API error code ${imagekitResponse.status}: ${errMsg}`);
-      }
-
-      const responseData = await imagekitResponse.json() as { url: string };
-      console.log(`[IMAGEKIT] Cloud upload verified. Url = ${responseData.url}`);
-      return responseData.url;
-    } catch (err: any) {
-      console.error("[IMAGEKIT] Cloud upload failed, using fallback:", err.message);
-      // Fallback to local pipeline on ImageKit failure
-    }
-  }
-
-  // Local/Base64 Direct pipeline to completely bypass external image hosting APIs for logos and banners
-  console.log(`[STORAGE] Processing image file directly via local/base64 storage pipeline for prefix: "${prefix}"...`);
+  console.log(`[STORAGE] Processing image file directly via website/serverless storage pipeline for prefix: "${prefix}"...`);
   const matches = base64Data.match(/^data:image\/([A-Za-z-+]+);base64,(.+)$/) 
                || base64Data.match(/^data:application\/octet-stream;base64,(.+)$/);
   
@@ -1174,19 +1291,35 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
   }
 
   const buffer = Buffer.from(base64String, "base64");
-  const filename = `${prefix || "img"}_${Date.now()}.${ext}`;
+  const filename = `${prefix || "img"}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
   const filepath = path.join(uploadsDir, filename);
 
   try {
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
     fs.writeFileSync(filepath, buffer);
+    console.log(`[STORAGE] Saved file to disk: /uploads/${filename}`);
     return `/uploads/${filename}`;
   } catch (err: any) {
-    console.warn("[STORAGE] Local disk write failed (read-only environment). Returning base64 string directly:", err.message);
-    return base64Data;
+    console.warn(`[STORAGE] Primary write to ${uploadsDir} failed (${err.message}). Attempting fallback serverless storage...`);
+    const fallbackDir = path.join(os.tmpdir(), "uploads");
+    try {
+      if (!fs.existsSync(fallbackDir)) {
+        fs.mkdirSync(fallbackDir, { recursive: true });
+      }
+      const fallbackPath = path.join(fallbackDir, filename);
+      fs.writeFileSync(fallbackPath, buffer);
+      console.log(`[STORAGE] Saved file to serverless fallback storage: /uploads/${filename}`);
+      return `/uploads/${filename}`;
+    } catch (fallbackErr: any) {
+      console.warn("[STORAGE] Serverless disk write failed. Returning base64 data URI directly:", fallbackErr.message);
+      return base64Data;
+    }
   }
 }
 
-// 9ab. Admin File Upload and Deletion Endpoints (Unified Pipeline)
+// 9ab. Admin File Upload and Deletion Endpoints (Website Storage Pipeline)
 app.post("/api/admin/upload-file", verifyAdmin, async (req, res) => {
   try {
     const { base64Data, prefix } = req.body;
@@ -1205,15 +1338,17 @@ app.post("/api/admin/delete-file", verifyAdmin, async (req, res) => {
   try {
     const { url } = req.body;
     if (url && url.startsWith("/uploads/")) {
-      const filename = url.replace("/uploads/", "");
-      const safePath = path.resolve(path.join(uploadsDir, path.basename(filename)));
-      if (safePath.startsWith(uploadsDir) && fs.existsSync(safePath)) {
+      const filename = path.basename(url.replace("/uploads/", ""));
+      const safePath = path.resolve(path.join(uploadsDir, filename));
+      if (fs.existsSync(safePath)) {
         fs.unlinkSync(safePath);
-        return res.json({ success: true, message: "File deleted successfully from disk." });
+        return res.json({ success: true, message: "File deleted successfully from disk storage." });
       }
-    } else if (url && url.includes("imagekit.io")) {
-      console.log(`[IMAGEKIT] Image deletion requested for cloud asset: ${url}. (Skipping disk unlink)`);
-      return res.json({ success: true, message: "Cloud image reference disassociated." });
+      const tmpPath = path.resolve(path.join(os.tmpdir(), "uploads", filename));
+      if (fs.existsSync(tmpPath)) {
+        fs.unlinkSync(tmpPath);
+        return res.json({ success: true, message: "File deleted successfully from disk storage." });
+      }
     }
     return res.json({ success: true, message: "No local file needed deletion from disk storage." });
   } catch (err: any) {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Product, User } from "../types";
-import { PlusCircle, Sliders, LogIn, Key, Sparkles, Image, ShieldAlert, Package, Check, Trash2, Edit3, Upload, X, RefreshCw, Settings } from "lucide-react";
+import { PlusCircle, Sliders, LogIn, Key, Sparkles, Image, ShieldAlert, Package, Check, Trash2, Edit3, Upload, X, RefreshCw, Settings, Lock, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { motion } from "motion/react";
 
 // Helper utility to safely scale down & compress high-resolution admin designs on the client before transmitting
@@ -47,17 +47,136 @@ interface AdminFormProps {
   onNavigate: (path: string) => void;
   storeConfig?: any;
   onRefreshStoreConfig?: () => void;
+  onAuthSuccess?: (user: User) => void;
 }
 
-export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStoreConfig }: AdminFormProps) {
+export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStoreConfig, onAuthSuccess }: AdminFormProps) {
+  const [adminKeyInput, setAdminKeyInput] = useState("");
+  const [adminKeyLoading, setAdminKeyLoading] = useState(false);
+  const [adminKeyError, setAdminKeyError] = useState<string | null>(null);
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [stock, setStock] = useState("10");
   const [shippingCost, setShippingCost] = useState("");
-
   const [products, setProducts] = useState<Product[]>([]);
+
+  const handleAdminKeyUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminKeyInput) return;
+    setAdminKeyLoading(true);
+    setAdminKeyError(null);
+    try {
+      const res = await fetch("/api/auth/admin-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: adminKeyInput })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Invalid Admin passphrase key.");
+      }
+      if (data.success && data.user) {
+        if (data.token) {
+          localStorage.setItem("aura_jwt_token", data.token);
+        }
+        if (onAuthSuccess) {
+          onAuthSuccess(data.user);
+        } else {
+          window.location.reload();
+        }
+      }
+    } catch (err: any) {
+      setAdminKeyError(err.message || "Failed to authenticate admin key.");
+    } finally {
+      setAdminKeyLoading(false);
+    }
+  };
+
+  // Guard access if not admin
+  if (!user || user.role !== "admin") {
+    return (
+      <div className="py-20 px-4 max-w-md mx-auto text-center" id="admin-unauthorized-view">
+        <motion.div 
+          className="bg-stone-50 border border-stone-200 rounded-2xl p-8 shadow-xl space-y-6"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <div className="w-14 h-14 bg-amber-50 text-amber-800 rounded-full flex items-center justify-center mx-auto border border-amber-200 shadow-sm">
+            <Key className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="font-serif text-2xl font-bold text-stone-900">Admin Portal Access</h2>
+            <p className="text-xs text-stone-500 leading-relaxed font-sans">
+              Enter your unique <strong>Admin Access Passphrase</strong> to open the management portal. No email or database registration required.
+            </p>
+          </div>
+
+          {adminKeyError && (
+            <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded text-xs text-left">
+              <span>{adminKeyError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleAdminKeyUnlock} className="space-y-4 text-left">
+            <div>
+              <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider mb-1.5">
+                Admin Passphrase Key
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-amber-700">
+                  <Key className="w-4 h-4" />
+                </span>
+                <input
+                  type="password"
+                  value={adminKeyInput}
+                  onChange={(e) => setAdminKeyInput(e.target.value)}
+                  placeholder="Enter Admin Key (e.g. admin123)"
+                  required
+                  className="w-full bg-white border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-4 text-xs text-stone-900 rounded-xl placeholder:text-stone-400"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={adminKeyLoading}
+              className="w-full bg-stone-900 hover:bg-stone-800 text-stone-50 font-serif font-bold text-xs uppercase tracking-wider py-3 rounded-xl shadow transition-all flex items-center justify-center space-x-1.5 disabled:opacity-50"
+            >
+              {adminKeyLoading ? (
+                <div className="w-4 h-4 border-2 border-stone-600 border-t-white rounded-full animate-spin"></div>
+              ) : (
+                <>
+                  <Key className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Unlock Admin Portal</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="pt-4 border-t border-stone-200 flex justify-between items-center text-xs">
+            <button
+              onClick={() => onNavigate("/")}
+              className="text-stone-500 hover:text-stone-900 text-xs font-mono transition-colors"
+              id="unauth-home-btn"
+            >
+              ← Return to Store
+            </button>
+            <button
+              onClick={() => onNavigate("/login")}
+              className="text-amber-800 hover:text-amber-900 font-serif font-semibold text-xs transition-colors"
+              id="unauth-login-btn"
+            >
+              Client Login ➜
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
   const [loading, setLoading] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -69,7 +188,15 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
   const [deliveryCharge, setDeliveryCharge] = useState("");
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [savingDelivery, setSavingDelivery] = useState(false);
-  const [activeTab, setActiveTab] = useState<"products" | "orders" | "coupons" | "categories" | "customize">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "orders" | "coupons" | "categories" | "customize" | "security">("products");
+
+  // Admin Password Management State
+  const [currentPassInput, setCurrentPassInput] = useState("");
+  const [newPassInput, setNewPassInput] = useState("");
+  const [confirmPassInput, setConfirmPassInput] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
 
   // Store Custom Configuration states
   const [siteNameInput, setSiteNameInput] = useState(storeConfig?.siteName || "Enlight Candles");
@@ -598,45 +725,48 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
     reader.readAsDataURL(file);
   };
 
-  // Guard access if not admin
-  if (!user || user.role !== "admin") {
-    return (
-      <div className="py-20 px-4 max-w-md mx-auto text-center" id="admin-unauthorized-view">
-        <motion.div 
-          className="bg-stone-50 border border-stone-200 rounded-lg p-8 shadow-xl space-y-6"
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="w-16 h-16 bg-red-50 text-red-700 rounded-full flex items-center justify-center mx-auto border border-red-200 shadow-sm">
-            <ShieldAlert className="w-8 h-8" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="font-serif text-2xl font-bold text-stone-900">Access Denied</h2>
-            <p className="text-xs text-stone-500 leading-relaxed font-sans">
-              The requested admin route is fully protected by JSON Web Token HTTP-only cookie layers. Sign In with an <strong>Atelier Admin</strong> profile first.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <button
-              onClick={() => onNavigate("/")}
-              className="text-stone-700 hover:text-stone-900 hover:bg-stone-100 border border-stone-300 rounded py-2 text-xs font-mono transition-colors"
-              id="unauth-home-btn"
-            >
-              Back to Catalog
-            </button>
-            <button
-              onClick={() => onNavigate("/login")}
-              className="bg-stone-900 text-stone-50 hover:bg-stone-800 rounded py-2 text-xs font-serif font-bold transition-colors"
-              id="unauth-login-btn"
-            >
-              Sign In Admin ➜
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
+  const handleChangeAdminPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!newPassInput || newPassInput.trim().length < 4) {
+      setErrorMsg("New Admin Passphrase must be at least 4 characters long.");
+      return;
+    }
+
+    if (newPassInput.trim() !== confirmPassInput.trim()) {
+      setErrorMsg("New Passphrase and Confirm Passphrase do not match.");
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const res = await fetch("/api/admin/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: currentPassInput,
+          newPassword: newPassInput.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update Admin Passphrase.");
+      }
+
+      setSuccessMsg("Admin Passphrase Key successfully updated!");
+      setCurrentPassInput("");
+      setNewPassInput("");
+      setConfirmPassInput("");
+      setTimeout(() => setSuccessMsg(null), 5000);
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to update Admin Passphrase.");
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -860,6 +990,19 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
               <Settings className="w-4 h-4 shrink-0" />
               <span>Customize Site</span>
             </button>
+
+            <button
+              onClick={() => { setActiveTab("security"); setErrorMsg(null); setSuccessMsg(null); }}
+              className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-mono uppercase tracking-wider flex items-center space-x-2.5 transition-all outline-none ${
+                activeTab === "security"
+                  ? "bg-amber-900 text-amber-50 font-bold shadow-md"
+                  : "text-stone-600 hover:bg-stone-50"
+              }`}
+              id="sidebar-tab-security-btn"
+            >
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>Admin Security</span>
+            </button>
           </div>
 
           <div className="bg-stone-100/50 border border-stone-200/50 p-4 rounded-2xl text-[10px] text-stone-500 font-sans space-y-1.5 leading-relaxed">
@@ -872,7 +1015,129 @@ export default function AdminForm({ user, onNavigate, storeConfig, onRefreshStor
         {/* Right Tabpanel Contents Area */}
         <div className="lg:col-span-3 space-y-6" id="admin-tab-panels-workspace">
           
-          {/* TAB 1: PRODUCTS INVENTORY */}
+          {/* TAB 6: ADMIN SECURITY & PASSWORD */}
+          {activeTab === "security" && (
+            <div className="max-w-2xl bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm" id="tab-security-panel">
+              <div className="flex items-center space-x-3 border-b border-stone-100 pb-4">
+                <div className="w-10 h-10 rounded-full bg-amber-50 text-amber-850 flex items-center justify-center border border-amber-200 shadow-xs">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-serif text-lg font-bold text-stone-900">Admin Passphrase & Security</h3>
+                  <p className="text-xs text-stone-500 font-sans mt-0.5">
+                    Change the unique master passphrase key used to access the Candle Atelier Portal.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleChangeAdminPassword} className="space-y-5" id="change-admin-password-form">
+                {/* Current Password Field */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider mb-1.5 font-bold">
+                    Current Passphrase
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400">
+                      <Key className="w-4 h-4" />
+                    </span>
+                    <input
+                      type={showCurrentPass ? "text" : "password"}
+                      value={currentPassInput}
+                      onChange={(e) => setCurrentPassInput(e.target.value)}
+                      placeholder="Enter your current passphrase (e.g. admin123)"
+                      className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-10 text-xs text-stone-900 rounded-xl placeholder:text-stone-400 font-mono transition-colors"
+                      id="current-admin-password-input"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPass(!showCurrentPass)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+                    >
+                      {showCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-stone-400 mt-1">Leave blank if setting passphrase for the first time.</p>
+                </div>
+
+                {/* New Password Field */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider mb-1.5 font-bold">
+                    New Admin Passphrase *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400">
+                      <Lock className="w-4 h-4 text-amber-700" />
+                    </span>
+                    <input
+                      type={showNewPass ? "text" : "password"}
+                      required
+                      minLength={4}
+                      value={newPassInput}
+                      onChange={(e) => setNewPassInput(e.target.value)}
+                      placeholder="Enter new master passphrase (min 4 characters)"
+                      className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-10 text-xs text-stone-900 rounded-xl placeholder:text-stone-400 font-mono transition-colors"
+                      id="new-admin-password-input"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPass(!showNewPass)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-stone-400 hover:text-stone-700 cursor-pointer"
+                    >
+                      {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Confirm New Password Field */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider mb-1.5 font-bold">
+                    Confirm New Passphrase *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400">
+                      <ShieldCheck className="w-4 h-4 text-amber-700" />
+                    </span>
+                    <input
+                      type="password"
+                      required
+                      minLength={4}
+                      value={confirmPassInput}
+                      onChange={(e) => setConfirmPassInput(e.target.value)}
+                      placeholder="Re-type new passphrase to confirm"
+                      className="w-full bg-stone-50 border border-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-4 text-xs text-stone-900 rounded-xl placeholder:text-stone-400 font-mono transition-colors"
+                      id="confirm-admin-password-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-amber-50/50 border border-amber-200/60 rounded-2xl p-4 text-xs text-stone-600 font-sans space-y-1.5 leading-relaxed">
+                  <div className="flex items-center space-x-1.5 font-bold text-amber-900">
+                    <Key className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Database Independent Security</span>
+                  </div>
+                  <p className="text-[11px] text-stone-500">
+                    This passphrase is saved directly to the server host configuration. After updating, use this new key whenever accessing the <strong>Admin Portal</strong> tab or unlocking the admin dashboard.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  className="w-full bg-stone-900 hover:bg-stone-800 text-stone-50 font-serif font-bold text-xs uppercase tracking-wider py-3 rounded-xl shadow-md transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
+                  id="submit-change-password-btn"
+                >
+                  {changingPassword ? (
+                    <div className="w-4 h-4 border-2 border-stone-600 border-t-white rounded-full animate-spin"></div>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Update Admin Passphrase</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+          )}
           {activeTab === "products" && (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6" id="tab-products-panel-grid">
               

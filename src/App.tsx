@@ -347,6 +347,7 @@ export default function App() {
                 onNavigate={navigateTo} 
                 storeConfig={storeConfig || undefined}
                 onRefreshStoreConfig={fetchStoreConfig}
+                onAuthSuccess={(u) => setUser(u)}
               />
             </motion.div>
           )}

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { User } from "../types";
-import { LogIn, UserPlus, Mail, Lock, ShieldAlert, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { LogIn, UserPlus, Mail, Lock, ShieldAlert, AlertCircle, Eye, EyeOff, Key } from "lucide-react";
 import { motion } from "motion/react";
 import EnlightLogo from "./EnlightLogo";
 
@@ -10,10 +10,9 @@ interface AuthFormProps {
 }
 
 export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
-  const [isLogin, setIsLogin] = useState(true);
+  const [authMode, setAuthMode] = useState<"login" | "register" | "admin">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"customer" | "admin">("customer");
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -25,14 +24,30 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!email || !password) {
-      setErrorMsg("Please fill in all requested login fields.");
-      return;
+    if (authMode === "admin") {
+      if (!password) {
+        setErrorMsg("Please enter the Admin access passphrase.");
+        return;
+      }
+    } else {
+      if (!email || !password) {
+        setErrorMsg("Please fill in all requested login fields.");
+        return;
+      }
     }
 
     setLoading(true);
-    const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
-    const bodyArgs = isLogin ? { email, password } : { email, password, role };
+    const endpoint = authMode === "admin" 
+      ? "/api/auth/admin-login" 
+      : authMode === "login" 
+      ? "/api/auth/login" 
+      : "/api/auth/register";
+
+    const bodyArgs = authMode === "admin"
+      ? { password }
+      : authMode === "login"
+      ? { email, password }
+      : { email, password, role: "customer" };
 
     try {
       const res = await fetch(endpoint, {
@@ -50,11 +65,17 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
         if (data.token) {
           localStorage.setItem("aura_jwt_token", data.token);
         }
-        setSuccessMsg(isLogin ? "Enlight Candles access authorized!" : "Account instantiated successfully!");
+        setSuccessMsg(
+          authMode === "admin"
+            ? "Admin Portal Access Unlocked!"
+            : authMode === "login"
+            ? "Enlight Candles access authorized!"
+            : "Account created successfully!"
+        );
         setTimeout(() => {
           onAuthSuccess(data.user);
           onNavigate(data.user.role === "admin" ? "/admin/dashboard" : "/");
-        }, 1200);
+        }, 1000);
       }
     } catch (err: any) {
       setErrorMsg(err.message || "Unable to contact server credentials API.");
@@ -73,34 +94,52 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
         id="auth-box-card"
       >
         {/* Toggle selectors tab */}
-        <div className="flex border-b border-stone-200/40 text-stone-500 text-sm" id="auth-tabs-toggle">
+        <div className="flex border-b border-stone-200/40 text-stone-500 text-xs font-serif" id="auth-tabs-toggle">
           <button
+            type="button"
             onClick={() => {
-              setIsLogin(true);
+              setAuthMode("login");
               setErrorMsg(null);
             }}
-            className={`w-1/2 py-3 text-center font-serif font-semibold transition-all select-none border-b-2 ${
-              isLogin 
+            className={`w-1/3 py-3 text-center font-semibold transition-all select-none border-b-2 ${
+              authMode === "login"
                 ? "text-stone-900 border-amber-800 font-bold" 
                 : "border-transparent text-stone-400 hover:text-stone-750"
             }`}
             id="tab-login-select"
           >
-            Client Access
+            Client Login
           </button>
           <button
+            type="button"
             onClick={() => {
-              setIsLogin(false);
+              setAuthMode("register");
               setErrorMsg(null);
             }}
-            className={`w-1/2 py-3 text-center font-serif font-semibold transition-all select-none border-b-2 ${
-              !isLogin 
+            className={`w-1/3 py-3 text-center font-semibold transition-all select-none border-b-2 ${
+              authMode === "register"
                 ? "text-stone-900 border-amber-800 font-bold" 
                 : "border-transparent text-stone-400 hover:text-stone-750"
             }`}
             id="tab-register-select"
           >
-            Atelier Registration
+            Register
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode("admin");
+              setErrorMsg(null);
+            }}
+            className={`w-1/3 py-3 text-center font-semibold transition-all select-none border-b-2 flex items-center justify-center space-x-1 ${
+              authMode === "admin"
+                ? "text-amber-800 border-amber-800 font-bold bg-amber-50/50" 
+                : "border-transparent text-stone-400 hover:text-amber-700"
+            }`}
+            id="tab-admin-select"
+          >
+            <Key className="w-3 h-3 text-amber-700" />
+            <span>Admin Portal</span>
           </button>
         </div>
 
@@ -109,10 +148,18 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
           <EnlightLogo size="md" showText={false} className="animate-pulse" />
           <div className="text-center space-y-1">
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
-              {isLogin ? "Enter Enlight Candles" : "Join the Candle Craft"}
+              {authMode === "admin"
+                ? "Admin Portal Key Access"
+                : authMode === "login"
+                ? "Enter Enlight Candles"
+                : "Join the Candle Craft"}
             </h2>
             <p className="text-xs text-stone-500 font-sans tracking-wide">
-              {isLogin ? "Welcome back to candlelit comfort & luxury." : "Instantiate your brand credentials to buy & manage."}
+              {authMode === "admin"
+                ? "Direct database-independent access for store administration."
+                : authMode === "login"
+                ? "Welcome back to candlelit comfort & luxury."
+                : "Instantiate client credentials to save your cart & purchases."}
             </p>
           </div>
         </div>
@@ -131,43 +178,45 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5" id="auth-form-body">
-          {/* Email input field */}
-          <div>
-            <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider mb-2">
-              Email Address
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400">
-                <Mail className="w-4 h-4" />
-              </span>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                className="w-full bg-white/50 backdrop-blur-sm border border-stone-300/50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-4 text-xs text-stone-900 rounded-xl placeholder:text-stone-400 transition-all"
-                id="auth-input-email"
-              />
+          {/* Email input field (Only for Client login / Register) */}
+          {authMode !== "admin" && (
+            <div>
+              <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider mb-2">
+                Email Address
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400">
+                  <Mail className="w-4 h-4" />
+                </span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required={authMode !== "admin"}
+                  className="w-full bg-white/50 backdrop-blur-sm border border-stone-300/50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-4 text-xs text-stone-900 rounded-xl placeholder:text-stone-400 transition-all"
+                  id="auth-input-email"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Password field */}
           <div>
             <div className="flex justify-between items-center mb-2">
               <label className="block text-xs font-mono uppercase text-stone-500 tracking-wider">
-                Passphrase
+                {authMode === "admin" ? "Admin Access Passphrase" : "Passphrase"}
               </label>
             </div>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-stone-400">
-                <Lock className="w-4 h-4" />
+                {authMode === "admin" ? <Key className="w-4 h-4 text-amber-700" /> : <Lock className="w-4 h-4" />}
               </span>
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder={authMode === "admin" ? "Enter Admin Key (e.g. admin123)" : "••••••••"}
                 required
                 className="w-full bg-white/50 backdrop-blur-sm border border-stone-300/50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-700 py-2.5 pl-10 pr-10 text-xs text-stone-900 rounded-xl placeholder:text-stone-400 transition-all"
                 id="auth-input-password"
@@ -192,7 +241,12 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
           >
             {loading ? (
               <div className="w-4 h-4 border-2 border-stone-600 border-t-white rounded-full animate-spin"></div>
-            ) : isLogin ? (
+            ) : authMode === "admin" ? (
+              <>
+                <Key className="w-3.5 h-3.5 text-amber-400" />
+                <span>Unlock Admin Portal</span>
+              </>
+            ) : authMode === "login" ? (
               <>
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Enter Atelier</span>
@@ -206,13 +260,13 @@ export default function AuthForm({ onAuthSuccess, onNavigate }: AuthFormProps) {
           </button>
         </form>
 
-        {isLogin && (
-          <div className="text-center pt-2 border-t border-stone-200/50" id="auth-demo-tip-footer">
-            <p className="text-[11px] text-stone-400 font-sans">
-              🔒 Admin access requires secure pre-provisioned credentials in MongoDB. Log in with your admin user to access the Atelier portal.
-            </p>
-          </div>
-        )}
+        <div className="text-center pt-2 border-t border-stone-200/50" id="auth-demo-tip-footer">
+          <p className="text-[11px] text-stone-400 font-sans">
+            {authMode === "admin"
+              ? "🔑 Admin Access is verified via the Admin Passphrase Key. No database user lookup or Gmail verification required."
+              : "🔒 Administrative functions are secured via the Admin Passphrase Key tab above."}
+          </p>
+        </div>
       </motion.div>
     </div>
   );
