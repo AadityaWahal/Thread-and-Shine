@@ -7,6 +7,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import cookieParser from "cookie-parser";
 import Razorpay from "razorpay";
+import ImageKit from "imagekit";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -456,6 +457,34 @@ function getRazorpay() {
     }
   }
   return razorpayClient;
+}
+
+// ----------------------------------------------------
+// IMAGEKIT CLOUD STORAGE CLIENT
+// ----------------------------------------------------
+let imagekitClient: ImageKit | null = null;
+function getImageKit(): ImageKit | null {
+  const publicKey = process.env.IMAGEKIT_PUBLIC_KEY;
+  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+  const urlEndpoint = process.env.IMAGEKIT_URL_ENDPOINT;
+
+  if (publicKey && privateKey && urlEndpoint) {
+    if (!imagekitClient) {
+      try {
+        imagekitClient = new ImageKit({
+          publicKey: publicKey.trim(),
+          privateKey: privateKey.trim(),
+          urlEndpoint: urlEndpoint.trim()
+        });
+        console.log("[IMAGEKIT] Initialized ImageKit cloud storage client successfully.");
+      } catch (err: any) {
+        console.error("[IMAGEKIT] Failed to initialize ImageKit client:", err.message);
+        return null;
+      }
+    }
+    return imagekitClient;
+  }
+  return null;
 }
 
 // ----------------------------------------------------
@@ -1265,9 +1294,34 @@ app.post("/api/admin/delivery-config", verifyAdmin, async (req, res) => {
   }
 });
 
-// 9ab. Serverless & Website Direct Image Storage Pipeline (ImageKit removed)
+// 9ab. Image Upload Pipeline with ImageKit Cloud Storage & Local Fallback
 async function processImageUpload(base64Data: string, prefix: string): Promise<string> {
-  console.log(`[STORAGE] Processing image file directly via website/serverless storage pipeline for prefix: "${prefix}"...`);
+  console.log(`[STORAGE] Processing image upload for prefix: "${prefix}"...`);
+
+  const ik = getImageKit();
+  const filename = `${prefix || "img"}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+  // Priority 1: ImageKit Cloud Storage (Permanent CDN URL for Vercel/Production)
+  if (ik) {
+    try {
+      console.log(`[IMAGEKIT] Uploading image (${filename}) to ImageKit cloud CDN...`);
+      const uploadResponse = await ik.upload({
+        file: base64Data,
+        fileName: filename,
+        folder: "/thread_and_shine",
+        useUniqueFileName: true
+      });
+      console.log(`[IMAGEKIT] ImageKit cloud upload successful! CDN URL: ${uploadResponse.url}`);
+      return uploadResponse.url;
+    } catch (ikErr: any) {
+      console.error("[IMAGEKIT] ImageKit cloud upload failed:", ikErr.message || ikErr);
+      // Continue to local disk / serverless fallback
+    }
+  } else {
+    console.log("[STORAGE] ImageKit credentials not set in environment. Using local server storage.");
+  }
+
+  // Fallback: Local disk storage (or serverless temp/base64 fallback)
   const matches = base64Data.match(/^data:image\/([A-Za-z-+]+);base64,(.+)$/) 
                || base64Data.match(/^data:application\/octet-stream;base64,(.+)$/);
   
@@ -1281,7 +1335,6 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
       base64String = matches[1];
     }
   } else {
-    // Treat as direct raw base64 string
     base64String = base64Data;
   }
 
@@ -1290,17 +1343,17 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
     ext = "png";
   }
 
+  const fileWithExt = `${filename}.${ext}`;
   const buffer = Buffer.from(base64String, "base64");
-  const filename = `${prefix || "img"}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-  const filepath = path.join(uploadsDir, filename);
+  const filepath = path.join(uploadsDir, fileWithExt);
 
   try {
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
     fs.writeFileSync(filepath, buffer);
-    console.log(`[STORAGE] Saved file to disk: /uploads/${filename}`);
-    return `/uploads/${filename}`;
+    console.log(`[STORAGE] Saved file to disk: /uploads/${fileWithExt}`);
+    return `/uploads/${fileWithExt}`;
   } catch (err: any) {
     console.warn(`[STORAGE] Primary write to ${uploadsDir} failed (${err.message}). Attempting fallback serverless storage...`);
     const fallbackDir = path.join(os.tmpdir(), "uploads");
@@ -1308,10 +1361,10 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
       if (!fs.existsSync(fallbackDir)) {
         fs.mkdirSync(fallbackDir, { recursive: true });
       }
-      const fallbackPath = path.join(fallbackDir, filename);
+      const fallbackPath = path.join(fallbackDir, fileWithExt);
       fs.writeFileSync(fallbackPath, buffer);
-      console.log(`[STORAGE] Saved file to serverless fallback storage: /uploads/${filename}`);
-      return `/uploads/${filename}`;
+      console.log(`[STORAGE] Saved file to serverless fallback storage: /uploads/${fileWithExt}`);
+      return `/uploads/${fileWithExt}`;
     } catch (fallbackErr: any) {
       console.warn("[STORAGE] Serverless disk write failed. Returning base64 data URI directly:", fallbackErr.message);
       return base64Data;
@@ -1319,7 +1372,7 @@ async function processImageUpload(base64Data: string, prefix: string): Promise<s
   }
 }
 
-// 9ab. Admin File Upload and Deletion Endpoints (Website Storage Pipeline)
+// 9ab. Admin File Upload and Deletion Endpoints (ImageKit & Website Storage Pipeline)
 app.post("/api/admin/upload-file", verifyAdmin, async (req, res) => {
   try {
     const { base64Data, prefix } = req.body;
@@ -1336,7 +1389,18 @@ app.post("/api/admin/upload-file", verifyAdmin, async (req, res) => {
 
 app.post("/api/admin/delete-file", verifyAdmin, async (req, res) => {
   try {
-    const { url } = req.body;
+    const { url, fileId } = req.body;
+    const ik = getImageKit();
+
+    if (fileId && ik) {
+      try {
+        await ik.deleteFile(fileId);
+        return res.json({ success: true, message: "File deleted successfully from ImageKit cloud." });
+      } catch (ikDelErr: any) {
+        console.warn("[IMAGEKIT] Delete file error:", ikDelErr.message);
+      }
+    }
+
     if (url && url.startsWith("/uploads/")) {
       const filename = path.basename(url.replace("/uploads/", ""));
       const safePath = path.resolve(path.join(uploadsDir, filename));
